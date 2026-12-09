@@ -42,6 +42,8 @@ mark{background:none;font-weight:bold;color:inherit}
 .detail h2{margin:0 0 10px;font-size:22px;font-weight:400}
 .detail dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;margin:0;font-size:14px}
 .detail dt{color:var(--mut)}.detail dd{margin:0}
+button.b:disabled{opacity:.4;cursor:default}
+.pager{display:flex;gap:16px;align-items:center;justify-content:center;margin:28px 0 8px;font-size:14px}
 .foot{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-height:1.6}
 .empty{color:var(--mut);margin:24px 0}
 </style>
@@ -87,15 +89,18 @@ function card(r,q){const alias=r.alias?`<p>También conocido como: ${hl(r.alias.
   <p><span class="tag ${r.estado==="Vigente"?"act":""}">${esc(r.estado)}</span><span class="tag">${esc(r.pais)}</span>${r.fecha?`<span class="tag">Nac. ${esc(r.fecha)}</span>`:""}</p>${alias}<p>${esc(r.motivo)}</p></div>`}
 function detail(r){const f=[["Nombre",r.nombre],["Alias",(r.alias||"—").split(";").join(", ")],["Nacionalidad",r.pais||"—"],["Nacimiento",r.fecha||"—"],["Documento",r.doc||"—"],["Lista",r.lista||"—"],["Estado",r.estado],["Motivo",r.motivo||"—"]];
   return `<div class="detail"><h2>${esc(r.nombre)}</h2><dl>${f.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl></div>`}
-function run(q){const out=$("out");$("clr").style.display=q?"block":"none";
+let last={q:null,rows:[]};const PG=20;
+function run(q,pg=1){const out=$("out");$("clr").style.display=q?"block":"none";
   if(!q){out.innerHTML="";$("home").classList.remove("top");return}
   $("home").classList.add("top");
-  let rows=db.map(r=>({r,s:score(r,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
-  const tot=rows.length;rows=rows.slice(0,100);
-  let h=`<div class="meta">Aproximadamente ${tot} resultado${tot===1?"":"s"}${tot>100?" (se muestran los primeros 100)":""}</div>`;
+  if(last.q!==q)last={q,rows:db.map(r=>({r,s:score(r,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)};
+  const tot=last.rows.length,pages=Math.max(1,Math.ceil(tot/PG));pg=Math.min(Math.max(1,pg),pages);
+  const rows=last.rows.slice((pg-1)*PG,pg*PG);
+  let h=`<div class="meta">${tot.toLocaleString("es")} resultado${tot===1?"":"s"}${tot>PG?` · mostrando ${(pg-1)*PG+1}–${(pg-1)*PG+rows.length}`:""}</div>`;
   if(tot<3){const sg=suggest(q);if(sg&&sg!==norm(q))h+=`<div class="dym">Quizás quiso decir: <a tabindex="0" data-s="${esc(sg)}">${esc(sg)}</a></div>`}
   if(!rows.length)h+=`<div class="empty">No se encontraron coincidencias para <b>${esc(q)}</b>. Revise la ortografía o pruebe con otro alias o un número de documento.</div>`;
-  out.innerHTML=h+rows.map(x=>card(x.r,q)).join("")}
+  const pager=pages>1?`<nav class="pager" aria-label="Paginación"><button class="b" data-pg="${pg-1}"${pg===1?" disabled":""}>Anterior</button><span>Página ${pg} de ${pages}</span><button class="b" data-pg="${pg+1}"${pg===pages?" disabled":""}>Siguiente</button></nav>`:"";
+  out.innerHTML=h+rows.map(x=>card(x.r,q)).join("")+pager}
 const q=$("q");let tm;
 q.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>run(q.value.trim()),150)});
 function buscarTodo(){const t=q.value.trim().replace(/"/g," ").replace(/\s+/g," ").trim();run(q.value.trim());if(!t)return;
@@ -104,11 +109,12 @@ function buscarTodo(){const t=q.value.trim().replace(/"/g," ").replace(/\s+/g," 
 q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();buscarTodo()}});
 $("go").onclick=buscarTodo;
 $("clr").onclick=()=>{q.value="";run("");q.focus()};
-$("out").addEventListener("click",e=>{const t=e.target.closest("[data-id],[data-s]");if(!t)return;
+$("out").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b){if(!b.disabled){run(q.value.trim(),+b.dataset.pg);window.scrollTo({top:0,behavior:"smooth"})}return}
+  const t=e.target.closest("[data-id],[data-s]");if(!t)return;
   if(t.dataset.s){q.value=t.dataset.s;run(t.dataset.s);return}
   const r=db.find(x=>x.id==t.dataset.id);const c=t.closest(".res");const nx=c.nextElementSibling;
   if(nx&&nx.classList.contains("detail")){nx.remove();return}c.insertAdjacentHTML("afterend",detail(r))});
-$("out").addEventListener("keydown",e=>{if(e.key==="Enter")e.target.click()});
+$("out").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="A")e.target.click()});
 (async()=>{try{
   const r=await fetch("base_datos.csv");if(!r.ok)throw new Error("HTTP "+r.status);
   let t=await r.text();if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);
