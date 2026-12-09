@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Consulta de personas designadas</title>
+<title>Consulta de Listas y Debida Diligencia</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#fff;--fg:#202124;--mut:#5f6368;--line:#dfe1e5;--link:#1a0dab;--url:#188038;--chip:#f1f3f4;--accent:#1a73e8;--warn:#b3261e;--shadow:0 1px 6px rgba(32,33,36,.28)}
@@ -12,8 +12,11 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:Arial,"Helvetica 
 main{max-width:720px;margin:0 auto;padding:0 16px 48px}
 .home{padding-top:14vh}
 .home.top{padding-top:20px}
-h1{font-weight:400;font-size:clamp(34px,9vw,60px);text-align:center;margin:0 0 24px;letter-spacing:-1px}
-.top h1{font-size:26px;text-align:left;margin:0 0 12px}
+h1{font-weight:400;font-size:clamp(28px,7vw,46px);text-align:center;margin:0 0 24px;letter-spacing:-.5px}
+.top h1{font-size:24px;text-align:left;margin:0 0 4px}
+.sub{text-align:center;color:var(--mut);font-size:15px;margin:-12px 0 24px}
+.top .sub{text-align:left;font-size:13px;margin:0 0 12px}
+.legal{text-align:justify;max-width:640px;margin:16px auto 0}
 .box{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:26px;padding:0 18px;height:48px;background:var(--bg)}
 .box:hover,.box:focus-within{box-shadow:var(--shadow);border-color:transparent}
 .box svg{flex:none;fill:var(--mut)}
@@ -46,7 +49,8 @@ mark{background:none;font-weight:bold;color:inherit}
 <body>
 <main>
   <div class="home" id="home">
-    <h1>Personas designadas</h1>
+    <h1>Consulta de Listas y Debida Diligencia</h1>
+    <p class="sub">Verificación consolidada en listas restrictivas internacionales y fuentes abiertas</p>
     <div class="box" role="search">
       <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
       <input id="q" type="search" autocomplete="off" placeholder="Cargando base de datos…" aria-label="Buscar" disabled>
@@ -55,7 +59,7 @@ mark{background:none;font-weight:bold;color:inherit}
     <div class="btns"><button class="b" id="go">Buscar en Listas y Web</button></div>
   </div>
   <div id="out"></div>
-  <div class="foot"><p id="count">Cargando…</p><p>Herramienta de solo consulta. Verifique siempre contra la fuente oficial de cada lista.</p></div>
+  <div class="foot"><p id="count">Cargando…</p><p class="legal"><strong>Aviso Legal y Limitación de Responsabilidad:</strong> La información presentada en esta plataforma tiene carácter estrictamente referencial y de apoyo para procesos internos de debida diligencia. Los resultados provienen de fuentes públicas y listas internacionales vigentes a la fecha de su última actualización; la existencia de una coincidencia nominal (homónimo) no constituye prueba de culpabilidad ni reemplaza la verificación documental directa ante las autoridades emisoras. Queda prohibida la reproducción, distribución o utilización indebida de estos datos para fines distintos a la prevención de riesgos, así como para actos de difamación o vulneración de derechos. El usuario asume total responsabilidad por la interpretación y el uso que dé a los resultados obtenidos.</p></div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
