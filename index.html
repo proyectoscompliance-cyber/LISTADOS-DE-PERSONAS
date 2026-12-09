@@ -89,7 +89,7 @@ function card(r,q){const alias=r.alias?`<p>También conocido como: ${hl(r.alias.
   <p><span class="tag ${r.estado==="Vigente"?"act":""}">${esc(r.estado)}</span><span class="tag">${esc(r.pais)}</span>${r.fecha?`<span class="tag">Nac. ${esc(r.fecha)}</span>`:""}</p>${alias}<p>${esc(r.motivo)}</p></div>`}
 function detail(r){const f=[["Nombre",r.nombre],["Alias",(r.alias||"—").split(";").join(", ")],["Nacionalidad",r.pais||"—"],["Nacimiento",r.fecha||"—"],["Documento",r.doc||"—"],["Lista",r.lista||"—"],["Estado",r.estado],["Motivo",r.motivo||"—"]];
   return `<div class="detail"><h2>${esc(r.nombre)}</h2><dl>${f.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl></div>`}
-let last={q:null,rows:[]};const PG=20;
+let last={q:null,rows:[]};const PG=10;
 function run(q,pg=1){const out=$("out");$("clr").style.display=q?"block":"none";
   if(!q){out.innerHTML="";$("home").classList.remove("top");return}
   $("home").classList.add("top");
