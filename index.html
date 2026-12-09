@@ -68,7 +68,13 @@ dialog input,dialog select,dialog textarea{width:100%;padding:9px;border:1px sol
   </div>
   <div id="out"></div>
   <div class="foot">
-    <p id="count"></p>    
+    <button class="b" id="add">Agregar registro</button>
+    <button class="b" id="imp">Importar listas (OFAC, ONU, UE, CSV)</button>
+    <button class="b" id="exp">Exportar CSV</button>
+    <input type="file" id="file" accept=".csv,.xml,text/csv,text/xml" multiple hidden>
+    <button class="b" id="tpl">Plantilla CSV</button>
+    <p id="count"></p>
+    <p>Los registros de ejemplo son ficticios. Verifique siempre contra la fuente oficial de la lista.</p>
   </div>
 </main>
 
