@@ -43,7 +43,12 @@ mark{background:none;font-weight:bold;color:inherit}
 .detail dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;margin:0;font-size:14px}
 .detail dt{color:var(--mut)}.detail dd{margin:0}
 button.b:disabled{opacity:.4;cursor:default}
-.pager{display:flex;gap:16px;align-items:center;justify-content:center;margin:28px 0 8px;font-size:14px}
+.pager{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;margin:28px 0 8px;font-size:14px}
+.pager .pn{background:none;border:0;color:var(--link);font-size:14px;padding:8px 10px;min-width:36px;border-radius:18px;cursor:pointer}
+.pager .pn:hover{background:var(--chip)}
+.pager .pn:disabled{color:var(--mut);opacity:.5;cursor:default;background:none}
+.pager .cur{font-weight:700;padding:8px 10px;min-width:36px;text-align:center;color:var(--fg)}
+.pager .dots{padding:8px 4px;color:var(--mut)}
 .foot{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-height:1.6}
 .empty{color:var(--mut);margin:24px 0}
 </style>
@@ -89,6 +94,11 @@ function card(r,q){const alias=r.alias?`<p>También conocido como: ${hl(r.alias.
   <p><span class="tag ${r.estado==="Vigente"?"act":""}">${esc(r.estado)}</span><span class="tag">${esc(r.pais)}</span>${r.fecha?`<span class="tag">Nac. ${esc(r.fecha)}</span>`:""}</p>${alias}<p>${esc(r.motivo)}</p></div>`}
 function detail(r){const f=[["Nombre",r.nombre],["Alias",(r.alias||"—").split(";").join(", ")],["Nacionalidad",r.pais||"—"],["Nacimiento",r.fecha||"—"],["Documento",r.doc||"—"],["Lista",r.lista||"—"],["Estado",r.estado],["Motivo",r.motivo||"—"]];
   return `<div class="detail"><h2>${esc(r.nombre)}</h2><dl>${f.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl></div>`}
+function pagerHTML(pg,pages){const keep=new Set([1,pages]);for(let i=pg-2;i<=pg+2;i++)if(i>=1&&i<=pages)keep.add(i);
+  const nums=[...keep].sort((a,b)=>a-b);const parts=[];let prev=0;
+  for(const n of nums){if(prev){if(n-prev===2)parts.push(prev+1);else if(n-prev>2)parts.push(0)}parts.push(n);prev=n}
+  const item=n=>n===0?'<span class="dots">…</span>':n===pg?`<span class="cur" aria-current="page">${n}</span>`:`<button class="pn" data-pg="${n}" aria-label="Página ${n}">${n}</button>`;
+  return `<nav class="pager" aria-label="Paginación"><button class="pn nav" data-pg="${pg-1}"${pg===1?" disabled":""}>Anterior</button>${parts.map(item).join("")}<button class="pn nav" data-pg="${pg+1}"${pg===pages?" disabled":""}>Siguiente</button></nav>`}
 let last={q:null,rows:[]};const PG=10;
 function run(q,pg=1){const out=$("out");$("clr").style.display=q?"block":"none";
   if(!q){out.innerHTML="";$("home").classList.remove("top");return}
@@ -99,7 +109,7 @@ function run(q,pg=1){const out=$("out");$("clr").style.display=q?"block":"none";
   let h=`<div class="meta">${tot.toLocaleString("es")} resultado${tot===1?"":"s"}${tot>PG?` · mostrando ${(pg-1)*PG+1}–${(pg-1)*PG+rows.length}`:""}</div>`;
   if(tot<3){const sg=suggest(q);if(sg&&sg!==norm(q))h+=`<div class="dym">Quizás quiso decir: <a tabindex="0" data-s="${esc(sg)}">${esc(sg)}</a></div>`}
   if(!rows.length)h+=`<div class="empty">No se encontraron coincidencias para <b>${esc(q)}</b>. Revise la ortografía o pruebe con otro alias o un número de documento.</div>`;
-  const pager=pages>1?`<nav class="pager" aria-label="Paginación"><button class="b" data-pg="${pg-1}"${pg===1?" disabled":""}>Anterior</button><span>Página ${pg} de ${pages}</span><button class="b" data-pg="${pg+1}"${pg===pages?" disabled":""}>Siguiente</button></nav>`:"";
+  const pager=pages>1?pagerHTML(pg,pages):"";
   out.innerHTML=h+rows.map(x=>card(x.r,q)).join("")+pager}
 const q=$("q");let tm;
 q.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>run(q.value.trim()),150)});
