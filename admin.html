@@ -289,6 +289,34 @@ $("file").onchange=async e=>{const fs=[...e.target.files];e.target.value="";if(!
 $("tpl").onclick=()=>{$("home").classList.add("top");$("out").innerHTML='<div class="meta">Plantilla CSV para cargar otros nombres (copie y guarde como .csv):</div><textarea id="csvbox" rows="6" style="width:100%;font-family:monospace;font-size:12px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>';
   const tb=$("csvbox");tb.value='nombre,alias,pais,fecha,doc,lista,estado,motivo\n"Nombre Apellido","Alias1;Alias2","Guatemala","1980-05-20","DPI 1234567890101","Lista interna","Vigente","Motivo o nota"';tb.select()};
 load();
+  (async () => {
+  try {
+    const archivos = ["parte_00.csv", "parte_01.csv", "parte_02.csv", "parte_03.csv", "parte_04.csv"];
+    const textos = await Promise.all(
+      archivos.map(async f => {
+        const r = await fetch(f);
+        if (!r.ok) throw new Error(f + " HTTP " + r.status);
+        let txt = await r.text();
+        return txt.charCodeAt(0) === 0xFEFF ? txt.slice(1) : txt;
+      })
+    );
+    const rows = csvParse(textos.join("\n"));
+    const hd = rows[0].map(h => norm(h));
+    db = rows.slice(1).map((row, idx) => {
+      const o = { id: "gh-" + idx };
+      COLS.forEach(k => {
+        const i = hd.indexOf(k);
+        o[k] = i > -1 ? (row[i] || "").trim() : "";
+      });
+      o.estado = o.estado || "Vigente";
+      return o;
+    }).filter(o => o.nombre);
+    upd();
+  } catch (e) {
+    console.error("Error cargando CSV desde GitHub:", e);
+  }
+})();
+
 $("exp").onclick=()=>{const cell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const csv=[COLS.join(",")].concat(db.map(r=>COLS.map(k=>cell(r[k])).join(","))).join("\n");
   $("out").innerHTML='<div class="meta">CSV listo para copiar (seleccione todo y copie):</div><textarea id="csvbox" rows="10" style="width:100%;font-family:monospace;font-size:12px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>';
