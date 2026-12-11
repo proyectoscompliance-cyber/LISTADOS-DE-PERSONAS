@@ -33,6 +33,11 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .res a.t{font-size:20px;color:var(--link);text-decoration:none;cursor:pointer;display:inline-block}
 .res a.t:hover{text-decoration:underline}
 .res p{margin:4px 0 0;font-size:14px;line-height:1.55}
+.res .mot{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.res .mot.open{display:block;-webkit-line-clamp:unset;overflow:visible}
+.res .more{display:none;font-size:13px;color:var(--link);cursor:pointer;margin-top:2px;text-decoration:none}
+.res .more.show{display:inline-block}
+.res .more:hover{text-decoration:underline}
 .tag{display:inline-block;font-size:12px;background:var(--chip);border-radius:10px;padding:2px 9px;margin-right:6px;color:var(--mut)}
 .tag.act{color:var(--warn)}
 mark{background:none;font-weight:bold;color:inherit}
@@ -63,7 +68,7 @@ button.b:disabled{opacity:.4;cursor:default}
       <input id="q" type="search" autocomplete="off" placeholder="Cargando base de datos…" aria-label="Buscar" disabled>
       <button class="x" id="clr" aria-label="Borrar búsqueda">×</button>
     </div>
-    <div class="btns"><button class="b" id="go">Buscar en Listas y Web</button></div>
+    <div class="btns"><button class="b" id="go">Búsqueda en la web</button></div>
   </div>
   <div id="out"></div>
   <div class="foot"><p id="count">Cargando…</p><p class="legal"><strong>Aviso Legal y Limitación de Responsabilidad:</strong> La información presentada en esta plataforma tiene carácter estrictamente referencial y de apoyo para procesos internos de debida diligencia. Los resultados provienen de fuentes públicas y listas internacionales vigentes a la fecha de su última actualización; la existencia de una coincidencia nominal (homónimo) no constituye prueba de culpabilidad ni reemplaza la verificación documental directa ante las autoridades emisoras. Queda prohibida la reproducción, distribución o utilización indebida de estos datos para fines distintos a la prevención de riesgos, así como para actos de difamación o vulneración de derechos. El usuario asume total responsabilidad por la interpretación y el uso que dé a los resultados obtenidos.</p></div>
@@ -97,7 +102,7 @@ function hl(text,q){const ts=norm(q).split(" ").filter(t=>t.length>1);
   return esc(text).split(/(\s+)/).map(w=>{const nw=norm(w);return nw&&ts.some(t=>nw.startsWith(t)||(t.length>3&&lev(t,nw)<=1))?"<mark>"+w+"</mark>":w}).join("")}
 function card(r,q){const alias=r.alias?`<p>También conocido como: ${hl(r.alias.split(";").join(", "),q)}</p>`:"";
   return `<div class="res"><div class="u">${esc(r.lista)} › ${esc(r.pais)}</div><a class="t" tabindex="0" data-id="${r.id}">${hl(r.nombre,q)}</a>
-  <p><span class="tag ${r.estado==="Vigente"?"act":""}">${esc(r.estado)}</span><span class="tag">${esc(r.pais)}</span>${r.fecha?`<span class="tag">Nac. ${esc(r.fecha)}</span>`:""}</p>${alias}<p>${esc(r.motivo)}</p></div>`}
+  <p><span class="tag ${r.estado==="Vigente"?"act":""}">${esc(r.estado)}</span><span class="tag">${esc(r.pais)}</span>${r.fecha?`<span class="tag">Nac. ${esc(r.fecha)}</span>`:""}</p>${alias}<p class="mot">${esc(r.motivo)}</p><a class="more" role="button" tabindex="0">Ver más</a></div>`}
 function detail(r){const f=[["Nombre",r.nombre],["Alias",(r.alias||"—").split(";").join(", ")],["Nacionalidad",r.pais||"—"],["Nacimiento",r.fecha||"—"],["Documento",r.doc||"—"],["Lista",r.lista||"—"],["Estado",r.estado],["Motivo",r.motivo||"—"]];
   return `<div class="detail"><h2>${esc(r.nombre)}</h2><dl>${f.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl></div>`}
 function pagerHTML(pg,pages){const keep=new Set([1,pages]);for(let i=pg-2;i<=pg+2;i++)if(i>=1&&i<=pages)keep.add(i);
@@ -116,15 +121,23 @@ function run(q,pg=1){const out=$("out");$("clr").style.display=q?"block":"none";
   if(tot<3){const sg=suggest(q);if(sg&&sg!==norm(q))h+=`<div class="dym">Quizás quiso decir: <a tabindex="0" data-s="${esc(sg)}">${esc(sg)}</a></div>`}
   if(!rows.length)h+=`<div class="empty">No se encontraron coincidencias para <b>${esc(q)}</b>. Revise la ortografía o pruebe con otro alias o un número de documento.</div>`;
   const pager=pages>1?pagerHTML(pg,pages):"";
-  out.innerHTML=h+rows.map(x=>card(x.r,q)).join("")+pager}
+  out.innerHTML=h+rows.map(x=>card(x.r,q)).join("")+pager;clampCheck()}
+function clampCheck(){document.querySelectorAll("#out .res").forEach(c=>{const m=c.querySelector(".mot"),l=c.querySelector(".more");if(!m||!l)return;
+  if(m.classList.contains("open")){l.classList.add("show");return}l.classList.toggle("show",m.scrollHeight>m.clientHeight+1)})}
+window.addEventListener("resize",clampCheck);
 const q=$("q");
 function buscarTodo(){const t=q.value.trim().replace(/"/g," ").replace(/\s+/g," ").trim();run(q.value.trim());if(!t)return;
   const ex='"'+t+'"';const g=s=>"https://www.google.com/search?q="+encodeURIComponent(s);
-  window.open(g(ex),"_blank","noopener")}
-q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();buscarTodo()}});
+  abrirEnSegundoPlano(g(ex))}
+function abrirEnSegundoPlano(url){
+  try{const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.style.display="none";document.body.appendChild(a);
+    a.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,view:window,ctrlKey:true,metaKey:true}));a.remove()}
+  catch(e){window.open(url,"_blank","noopener");window.focus()}}
+q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();run(q.value.trim())}});
 $("go").onclick=buscarTodo;
 $("clr").onclick=()=>{q.value="";run("");q.focus()};
-$("out").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b){if(!b.disabled){run(last.q,+b.dataset.pg);window.scrollTo({top:0,behavior:"smooth"})}return}
+$("out").addEventListener("click",e=>{const mb=e.target.closest(".more");if(mb){const m=mb.closest(".res").querySelector(".mot");const o=m.classList.toggle("open");mb.textContent=o?"Ver menos":"Ver más";return}
+  const b=e.target.closest("[data-pg]");if(b){if(!b.disabled){run(last.q,+b.dataset.pg);window.scrollTo({top:0,behavior:"smooth"})}return}
   const t=e.target.closest("[data-id],[data-s]");if(!t)return;
   if(t.dataset.s){q.value=t.dataset.s;run(t.dataset.s);return}
   const r=db.find(x=>x.id==t.dataset.id);const c=t.closest(".res");const nx=c.nextElementSibling;
