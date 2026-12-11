@@ -292,15 +292,17 @@ $("tpl").onclick=()=>{$("home").classList.add("top");$("out").innerHTML='<div cl
         if (txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);
         const rows = csvParse(txt);
         const hd = rows[0].map(h => norm(h));
-        const items = rows.slice(1).map((row, idx) => {
+        const tieneHeader = hd.includes("nombre") || hd.includes("alias") || hd.includes("documento");
+        const datos = tieneHeader ? rows.slice(1) : rows;
+        const items = datos.map((row, idx) => {
           const o = { id: f + "-" + idx };
-          COLS.forEach(k => {
-            const i = hd.indexOf(k);
+          COLS.forEach((k, cIdx) => {
+            const i = tieneHeader ? hd.indexOf(k) : cIdx;
             o[k] = i > -1 ? (row[i] || "").trim() : "";
           });
           o.estado = o.estado || "Vigente";
           return o;
-        }).filter(o => o.nombre);
+        }).filter(o => o.nombre || o.alias || o.documento);
         todos = todos.concat(items);
       }
       db = todos;
