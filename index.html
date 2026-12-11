@@ -117,35 +117,43 @@ function run(q,pg=1){const out=$("out");$("clr").style.display=q?"block":"none";
   if(!rows.length)h+=`<div class="empty">No se encontraron coincidencias para <b>${esc(q)}</b>. Revise la ortografía o pruebe con otro alias o un número de documento.</div>`;
   const pager=pages>1?pagerHTML(pg,pages):"";
   out.innerHTML=h+rows.map(x=>card(x.r,q)).join("")+pager}
-const q=$("q");let tm;
-q.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>run(q.value.trim()),150)});
+const q=$("q");
 function buscarTodo(){const t=q.value.trim().replace(/"/g," ").replace(/\s+/g," ").trim();run(q.value.trim());if(!t)return;
   const ex='"'+t+'"';const g=s=>"https://www.google.com/search?q="+encodeURIComponent(s);
-  [g(ex),g("site:guatecompras.gt "+ex),g("site:interpol.int "+ex),g("site:cicig.org "+ex)].forEach(u=>window.open(u,"_blank","noopener"))}
+  window.open(g(ex),"_blank","noopener")}
 q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();buscarTodo()}});
 $("go").onclick=buscarTodo;
 $("clr").onclick=()=>{q.value="";run("");q.focus()};
-$("out").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b){if(!b.disabled){run(q.value.trim(),+b.dataset.pg);window.scrollTo({top:0,behavior:"smooth"})}return}
+$("out").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b){if(!b.disabled){run(last.q,+b.dataset.pg);window.scrollTo({top:0,behavior:"smooth"})}return}
   const t=e.target.closest("[data-id],[data-s]");if(!t)return;
   if(t.dataset.s){q.value=t.dataset.s;run(t.dataset.s);return}
   const r=db.find(x=>x.id==t.dataset.id);const c=t.closest(".res");const nx=c.nextElementSibling;
   if(nx&&nx.classList.contains("detail")){nx.remove();return}c.insertAdjacentHTML("afterend",detail(r))});
 $("out").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="A")e.target.click()});
 (async()=>{try{
-const archivos=["parte_00.csv","parte_01.csv","parte_02.csv","parte_03.csv","parte_04.csv"];
-const textos=await Promise.all(archivos.map(async f=>{const r=await fetch(f);if(!r.ok)throw new Error(f+" HTTP "+r.status);let txt=await r.text();return txt.charCodeAt(0)===0xFEFF?txt.slice(1):txt;}));
-let t=textos.join("\n");
-  const rows=csvParse(t);const h=rows[0].map(norm);
+  const PARTES=[0,1,2,3,4].map(i=>"parte_0"+i+".csv");
+  const res=await Promise.all(PARTES.map(f=>fetch(f).then(r=>r.ok?r.text():Promise.reject(new Error("HTTP "+r.status))).then(t=>({f,t:t.charCodeAt(0)===0xFEFF?t.slice(1):t})).catch(e=>({f,err:e.message}))));
+  const ok=res.filter(x=>!x.err),fail=res.filter(x=>x.err);
+  if(!ok.length)throw new Error(fail.map(x=>x.f+": "+x.err).join("; "));
+  const hdr=ok[0].t.split(/\r?\n/,1)[0],hasH=norm(hdr).split(" ").includes("nombre");
+  let t="",quotes=0;
+  ok.forEach((x,i)=>{let s=x.t;const boundary=i>0&&quotes%2===0;
+    if(boundary&&hasH){const first=s.split(/\r?\n/,1)[0];if(first.trim()===hdr.trim())s=s.slice(first.length).replace(/^\r?\n/,"")}
+    if(boundary&&t&&!/\n$/.test(t))t+="\n";
+    t+=s;quotes+=(s.match(/"/g)||[]).length});
+  const rows=csvParse(t);const h=hasH?rows[0].map(norm):COLS,data=hasH?rows.slice(1):rows;
   let sinNombre=0,irregular=0;
-  db=rows.slice(1).map((row,i)=>{const o={id:i};COLS.forEach(k=>{const j=h.indexOf(k);o[k]=j>-1?(row[j]||"").trim():""});
+  db=data.map((row,i)=>{const o={id:i};COLS.forEach(k=>{const j=h.indexOf(k);o[k]=j>-1?(row[j]||"").trim():""});
     if(row.length!==h.length)irregular++;if(!o.nombre){o.nombre="(sin nombre)";sinNombre++}return o});
   db.forEach(o=>{o.estado=o.estado||"Vigente";mk(o)});
-  let c=db.length.toLocaleString("es")+" registros cargados";
-  if(sinNombre||irregular||csvOpen)c+=" ("+[sinNombre&&sinNombre+" sin nombre",irregular&&irregular+" con columnas distintas al encabezado",csvOpen&&"comillas sin cerrar al final del archivo"].filter(Boolean).join(", ")+")";
-  console.log("CSV:",rows.length-1,"filas leídas;",db.length,"registros;",{sinNombre,irregular,csvOpen});
+  let c=db.length.toLocaleString("es")+" registros cargados ("+ok.length+" de "+PARTES.length+" archivos)";
+  const av=[sinNombre&&sinNombre+" sin nombre",irregular&&irregular+" con columnas distintas al encabezado",csvOpen&&"comillas sin cerrar al final de los datos"].filter(Boolean);
+  if(av.length)c+=" · "+av.join(", ");
+  if(fail.length)c+=" · NO se pudieron cargar: "+fail.map(x=>x.f+" ("+x.err+")").join(", ");
+  console.log("CSV partes:",ok.map(x=>x.f).join(","),"| filas:",data.length,"| registros:",db.length,{sinNombre,irregular,csvOpen,fail:fail.map(x=>x.f)});
   $("count").textContent=c;
   q.disabled=false;q.placeholder="Buscar por nombre, alias o documento";q.focus();
-}catch(e){$("count").textContent="No se pudo cargar base_datos.csv ("+e.message+"). Publique el sitio en GitHub Pages o abra la carpeta con un servidor local; no funciona con doble clic.";q.placeholder="Base de datos no disponible"}})();
+}catch(e){$("count").textContent="No se pudieron cargar los archivos parte_00.csv a parte_04.csv ("+e.message+"). Publique el sitio en GitHub Pages o abra la carpeta con un servidor local; no funciona con doble clic.";q.placeholder="Base de datos no disponible"}})();
 </script>
 </body>
 </html>
