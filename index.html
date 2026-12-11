@@ -132,8 +132,9 @@ $("out").addEventListener("click",e=>{const b=e.target.closest("[data-pg]");if(b
   if(nx&&nx.classList.contains("detail")){nx.remove();return}c.insertAdjacentHTML("afterend",detail(r))});
 $("out").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="A")e.target.click()});
 (async()=>{try{
-  const r=await fetch("base_datos.csv");if(!r.ok)throw new Error("HTTP "+r.status);
-  let t=await r.text();if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);
+const archivos=["parte_00.csv","parte_01.csv","parte_02.csv","parte_03.csv","parte_04.csv"];
+const textos=await Promise.all(archivos.map(async f=>{const r=await fetch(f);if(!r.ok)throw new Error(f+" HTTP "+r.status);let txt=await r.text();return txt.charCodeAt(0)===0xFEFF?txt.slice(1):txt;}));
+let t=textos.join("\n");
   const rows=csvParse(t);const h=rows[0].map(norm);
   let sinNombre=0,irregular=0;
   db=rows.slice(1).map((row,i)=>{const o={id:i};COLS.forEach(k=>{const j=h.indexOf(k);o[k]=j>-1?(row[j]||"").trim():""});
