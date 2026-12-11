@@ -54,6 +54,39 @@ button.b:disabled{opacity:.4;cursor:default}
 .pager .pn:disabled{color:var(--mut);opacity:.5;cursor:default;background:none}
 .pager .cur{font-weight:700;padding:8px 10px;min-width:36px;text-align:center;color:var(--fg)}
 .pager .dots{padding:8px 4px;color:var(--mut)}
+.ebrbar{margin:16px 0 0;padding:10px 14px;border-radius:8px;background:var(--chip);font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ebrbar[hidden]{display:none}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);max-width:680px;width:calc(100% - 24px);max-height:92vh;overflow:auto;padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+#ebrdlg label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+#ebrdlg input,#ebrdlg select{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px}
+.ebrgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:560px){.ebrgrid{grid-template-columns:1fr}}
+.ebrst{font-size:13px;margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--chip)}
+.ebrst.hit{color:var(--warn)}
+.ebrres{margin:16px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.5}
+.lv{display:inline-block;padding:4px 14px;border-radius:14px;font-weight:700;font-size:14px}
+.lv1{background:#e6f4ea;color:#137333}.lv2{background:#e8f0fe;color:#0b57d0}.lv3{background:#fef3c7;color:#b45309}.lv4{background:#fce8e6;color:#b3261e}
+@media (prefers-color-scheme:dark){.lv1{background:#1e3a2a;color:#81c995}.lv2{background:#1d2f4d;color:#8ab4f8}.lv3{background:#4a3a10;color:#fbbc04}.lv4{background:#4a2321;color:#f28b82}}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+button.b:disabled{opacity:.4;cursor:default}
+#ficha{display:none}
+@media print{
+@page{margin:14mm}
+body>*:not(#ficha){display:none!important}
+body{background:none!important;color:#000!important}
+#ficha{display:block!important;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:12px;line-height:1.4;padding-bottom:170px}
+#ficha h1{font-size:18px;margin:0 0 4px;text-align:left;letter-spacing:0}
+#ficha .fm{color:#444;font-size:11px;margin:0 0 12px}
+#ficha table{width:100%;border-collapse:collapse;margin:8px 0}
+#ficha th,#ficha td{border:1px solid #999;padding:5px 7px;text-align:left;vertical-align:top}
+#ficha th{background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#ficha .c{text-align:center;width:70px}
+#ficha .fl{border:2px solid;border-radius:8px;padding:8px 12px;margin:10px 0;font-size:14px;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#ficha .sig{display:flex;gap:30px;margin-top:38px}
+#ficha .sig div{flex:1;border-top:1px solid #000;padding-top:4px;font-size:11px}
+#ficha .fdisc{position:fixed;left:0;right:0;bottom:0;border-top:1px solid #999;padding-top:6px;font-size:8.5px;line-height:1.35;color:#333;text-align:justify}
+}
 .foot{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-height:1.6}
 .empty{color:var(--mut);margin:24px 0}
 </style>
@@ -70,9 +103,20 @@ button.b:disabled{opacity:.4;cursor:default}
     </div>
     <div class="btns"><button class="b" id="go">Búsqueda en la web</button></div>
   </div>
+  <div id="ebrbar" class="ebrbar" hidden></div>
   <div id="out"></div>
   <div class="foot"><p id="count">Cargando…</p><p class="legal"><strong>Aviso Legal y Limitación de Responsabilidad:</strong> La información presentada en esta plataforma tiene carácter estrictamente referencial y de apoyo para procesos internos de debida diligencia. Los resultados provienen de fuentes públicas y listas internacionales vigentes a la fecha de su última actualización; la existencia de una coincidencia nominal (homónimo) no constituye prueba de culpabilidad ni reemplaza la verificación documental directa ante las autoridades emisoras. Queda prohibida la reproducción, distribución o utilización indebida de estos datos para fines distintos a la prevención de riesgos, así como para actos de difamación o vulneración de derechos. El usuario asume total responsabilidad por la interpretación y el uso que dé a los resultados obtenidos.</p></div>
 </main>
+<div id="ficha"></div>
+<dialog id="ebrdlg">
+  <h2 style="margin:0 0 4px;font-size:20px;font-weight:400">Evaluación de Riesgo Inherente (EBR)</h2>
+  <label for="ebr_n">Nombre evaluado (editable)</label>
+  <input id="ebr_n" type="text" autocomplete="off">
+  <div class="ebrst" id="ebr_st"></div>
+  <div class="ebrgrid" id="ebr_f"></div>
+  <div class="ebrres" id="ebr_res" role="status"></div>
+  <div class="row"><button class="b" id="ebr_print" disabled>Imprimir / Guardar PDF (Ficha EBR)</button><button class="b" id="ebr_close">Cerrar</button></div>
+</dialog>
 <script>
 const $=id=>document.getElementById(id);
 const COLS=["nombre","alias","pais","fecha","doc","lista","estado","motivo"];
@@ -104,7 +148,7 @@ function card(r,q){const alias=r.alias?`<p>También conocido como: ${hl(r.alias.
   return `<div class="res"><div class="u">${esc(r.lista)} › ${esc(r.pais)}</div><a class="t" tabindex="0" data-id="${r.id}">${hl(r.nombre,q)}</a>
   <p><span class="tag ${r.estado==="Vigente"?"act":""}">${esc(r.estado)}</span><span class="tag">${esc(r.pais)}</span>${r.fecha?`<span class="tag">Nac. ${esc(r.fecha)}</span>`:""}</p>${alias}<p class="mot">${esc(r.motivo)}</p><a class="more" role="button" tabindex="0">Ver más</a></div>`}
 function detail(r){const f=[["Nombre",r.nombre],["Alias",(r.alias||"—").split(";").join(", ")],["Nacionalidad",r.pais||"—"],["Nacimiento",r.fecha||"—"],["Documento",r.doc||"—"],["Lista",r.lista||"—"],["Estado",r.estado],["Motivo",r.motivo||"—"]];
-  return `<div class="detail"><h2>${esc(r.nombre)}</h2><dl>${f.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl></div>`}
+  return `<div class="detail"><h2>${esc(r.nombre)}</h2><dl>${f.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl><p><button class="b" data-ebr-id="${esc(r.id)}">Evaluar Riesgo (EBR)</button></p></div>`}
 function pagerHTML(pg,pages){const keep=new Set([1,pages]);for(let i=pg-2;i<=pg+2;i++)if(i>=1&&i<=pages)keep.add(i);
   const nums=[...keep].sort((a,b)=>a-b);const parts=[];let prev=0;
   for(const n of nums){if(prev){if(n-prev===2)parts.push(prev+1);else if(n-prev>2)parts.push(0)}parts.push(n);prev=n}
@@ -112,7 +156,7 @@ function pagerHTML(pg,pages){const keep=new Set([1,pages]);for(let i=pg-2;i<=pg+
   return `<nav class="pager" aria-label="Paginación"><button class="pn nav" data-pg="${pg-1}"${pg===1?" disabled":""}>Anterior</button>${parts.map(item).join("")}<button class="pn nav" data-pg="${pg+1}"${pg===pages?" disabled":""}>Siguiente</button></nav>`}
 let last={q:null,rows:[]};const PG=10;
 function run(q,pg=1){const out=$("out");$("clr").style.display=q?"block":"none";
-  if(!q){out.innerHTML="";$("home").classList.remove("top");return}
+  if(!q){out.innerHTML="";$("ebrbar").hidden=true;$("home").classList.remove("top");return}
   $("home").classList.add("top");
   if(last.q!==q){MEMO.clear();last={q,rows:db.map(r=>({r,s:score(r,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s)}}
   const tot=last.rows.length,pages=Math.max(1,Math.ceil(tot/PG));pg=Math.min(Math.max(1,pg),pages);
@@ -121,7 +165,7 @@ function run(q,pg=1){const out=$("out");$("clr").style.display=q?"block":"none";
   if(tot<3){const sg=suggest(q);if(sg&&sg!==norm(q))h+=`<div class="dym">Quizás quiso decir: <a tabindex="0" data-s="${esc(sg)}">${esc(sg)}</a></div>`}
   if(!rows.length)h+=`<div class="empty">No se encontraron coincidencias para <b>${esc(q)}</b>. Revise la ortografía o pruebe con otro alias o un número de documento.</div>`;
   const pager=pages>1?pagerHTML(pg,pages):"";
-  out.innerHTML=h+rows.map(x=>card(x.r,q)).join("")+pager;clampCheck()}
+  out.innerHTML=h+rows.map(x=>card(x.r,q)).join("")+pager;updBar(q);clampCheck()}
 function clampCheck(){document.querySelectorAll("#out .res").forEach(c=>{const m=c.querySelector(".mot"),l=c.querySelector(".more");if(!m||!l)return;
   if(m.classList.contains("open")){l.classList.add("show");return}l.classList.toggle("show",m.scrollHeight>m.clientHeight+1)})}
 window.addEventListener("resize",clampCheck);
@@ -136,13 +180,65 @@ function abrirEnSegundoPlano(url){
 q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();run(q.value.trim())}});
 $("go").onclick=buscarTodo;
 $("clr").onclick=()=>{q.value="";run("");q.focus()};
-$("out").addEventListener("click",e=>{const mb=e.target.closest(".more");if(mb){const m=mb.closest(".res").querySelector(".mot");const o=m.classList.toggle("open");mb.textContent=o?"Ver menos":"Ver más";return}
+$("out").addEventListener("click",e=>{const eb=e.target.closest("[data-ebr-id]");if(eb){const r=db.find(x=>String(x.id)===eb.dataset.ebrId);if(r)openEBR(r.nombre);return}
+  const mb=e.target.closest(".more");if(mb){const m=mb.closest(".res").querySelector(".mot");const o=m.classList.toggle("open");mb.textContent=o?"Ver menos":"Ver más";return}
   const b=e.target.closest("[data-pg]");if(b){if(!b.disabled){run(last.q,+b.dataset.pg);window.scrollTo({top:0,behavior:"smooth"})}return}
   const t=e.target.closest("[data-id],[data-s]");if(!t)return;
   if(t.dataset.s){q.value=t.dataset.s;run(t.dataset.s);return}
   const r=db.find(x=>x.id==t.dataset.id);const c=t.closest(".res");const nx=c.nextElementSibling;
   if(nx&&nx.classList.contains("detail")){nx.remove();return}c.insertAdjacentHTML("afterend",detail(r))});
 $("out").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="A")e.target.click()});
+const NIDX=new Map();
+function exactMatches(name){return NIDX.get(norm(name))||[]}
+function approxCount(name){if(!norm(name))return 0;let n=0;for(const r of db)if(score(r,name)>0)n++;return n}
+function updBar(q){const b=$("ebrbar");if(!q||exactMatches(q).length){b.hidden=true;return}
+  b.hidden=false;b.innerHTML='<span>Sin coincidencia exacta para <b>'+esc(q)+'</b>.</span> <button class="b" data-ebr-q>Evaluar Riesgo (EBR)</button>'}
+$("ebrbar").addEventListener("click",e=>{if(e.target.closest("[data-ebr-q]"))openEBR(last.q||q.value.trim())});
+const NIVEL=["Bajo","Medio Bajo","Medio Alto","Alto"];
+const EBR_VARS=[
+{k:"Tipo de Proyecto",o:["Privado local estándar","Comercial / Servicios generales","Obra pública / Contratación con el Estado","Inmobiliario / Construcción / Fideicomiso / Offshore"]},
+{k:"Tipo de Cliente",o:["Persona Individual Nacional","Persona Jurídica Local","Extranjero no residente / Estructura compleja","PEP / Relacionado PEP / Coincidencia en listas"]},
+{k:"Producto",o:["Estándar / Consumo","Crédito / Financiamiento garantizado","Inversión / Activos de alto valor","Manejo intensivo de efectivo / Activos virtuales"]},
+{k:"Canal de Distribución",o:["Atención presencial directa en oficina/sucursal","Canales digitales propios con validación biométrica/KYC","Agentes, promotores o corredores externos autorizados","No presencial sin verificación directa / Terceros intermediarios no regulados"]},
+{k:"Tipo de Transacción",o:["Transferencia bancaria local trazable","Cheque nominativo / Pago electrónico","Transferencia internacional / Mixto","Efectivo / Operaciones fraccionadas / Terceros"]},
+{k:"Ubicación Geográfica",o:["Guatemala - Área Metropolitana","Departamentos del interior sin alerta","Departamentos fronterizos / Alta incidencia / Países cooperantes","Jurisdicciones de alto riesgo / Lista Gris o Negra GAFI"]}];
+const LV=[null,
+{n:"BAJO",c:"lv1",r:"6 a 10 pts | Promedio 1.00 – 1.75",a:"Debida Diligencia Simplificada",col:["#137333","#e6f4ea"]},
+{n:"MEDIO BAJO",c:"lv2",r:"11 a 15 pts | Promedio 1.76 – 2.50",a:"Debida Diligencia Estándar",col:["#0b57d0","#e8f0fe"]},
+{n:"MEDIO ALTO",c:"lv3",r:"16 a 19 pts | Promedio 2.51 – 3.25",a:"Debida Diligencia Ampliada",col:["#b45309","#fef3c7"]},
+{n:"ALTO",c:"lv4",r:"20 a 24 pts | Promedio 3.26 – 4.00",a:"Debida Diligencia Intensificada y escalamiento a Oficial/Comité de Cumplimiento",col:["#b3261e","#fce8e6"]}];
+const nivel=t=>LV[t<=10?1:t<=15?2:t<=19?3:4];
+const DISC="Descargo de Responsabilidad y Alcance de la Evaluación: El presente análisis de Riesgo Inherente constituye una herramienta preliminar de apoyo técnico y no sustituye, limita ni exime al Sujeto Obligado de ejecutar de manera integral los procedimientos de Debida Diligencia del Cliente (DDC), verificación documental, monitoreo continuo y demás controles exigidos por la normativa vigente en materia de prevención de lavado de dinero u otros activos y financiamiento del terrorismo. Los resultados y puntajes aquí reflejados tienen carácter estrictamente referencial y no constituyen por sí mismos un dictamen vinculante para determinar la procedencia o improcedencia de iniciar, mantener o finalizar una relación comercial o contractual con la persona evaluada. La decisión final corresponderá exclusivamente a las instancias internas autorizadas del Sujeto Obligado, con base en el expediente completo y el criterio del Oficial o Comité de Cumplimiento.";
+$("ebr_f").innerHTML=EBR_VARS.map((x,i)=>`<div><label for="ebr_s${i}">${x.k}</label><select id="ebr_s${i}"><option value="">Seleccione…</option>${x.o.map((t,j)=>`<option value="${j+1}">${j+1} – ${NIVEL[j]}: ${t}</option>`).join("")}</select></div>`).join("");
+let ebrCtx={res:null,ap:0};
+function openEBR(name){$("ebr_n").value=name||"";for(let i=0;i<6;i++)$("ebr_s"+i).value="";ebrStatus(true);ebrCalc();$("ebrdlg").showModal()}
+function ebrStatus(auto){const name=$("ebr_n").value.trim(),ex=exactMatches(name),el=$("ebr_st");
+  const ap=name?(last.q===name?last.rows.length:approxCount(name)):0;ebrCtx.ap=ap;
+  if(!name){el.className="ebrst";el.textContent="Escriba el nombre a evaluar.";return}
+  if(ex.length){let nota="";if(auto&&!$("ebr_s1").value){$("ebr_s1").value="4";nota=" Se preseleccionó Tipo de Cliente = 4; puede cambiarlo.";ebrCalc()}
+    el.className="ebrst hit";el.innerHTML="<b>Coincidencia exacta en listas:</b> SÍ ("+ex.length+") — "+esc([...new Set(ex.map(r=>r.lista))].join(", "))+"."+nota}
+  else{el.className="ebrst";el.innerHTML="<b>Coincidencia exacta en listas:</b> NO. Coincidencias aproximadas por revisar: "+ap+"."}}
+function ebrCalc(){const v=[0,1,2,3,4,5].map(i=>+$("ebr_s"+i).value||0),done=v.filter(Boolean).length,sum=v.reduce((a,b)=>a+b,0),el=$("ebr_res");
+  if(done<6){el.innerHTML="Puntaje total: <b>"+(done?sum:"—")+"</b> / 24 (parcial) · Variables completadas: "+done+" de 6";$("ebr_print").disabled=true;ebrCtx.res=null;return}
+  const avg=sum/6,lv=nivel(sum);ebrCtx.res={v,sum,avg,lv};
+  el.innerHTML="Puntaje total: <b>"+sum+"</b> / 24 · Promedio: <b>"+avg.toFixed(2)+"</b><div style=\"margin:8px 0\"><span class=\"lv "+lv.c+"\">"+lv.n+"</span> <span style=\"font-size:12px;color:var(--mut)\">"+lv.r+"</span></div><div>"+lv.a+".</div>";
+  $("ebr_print").disabled=false}
+for(let i=0;i<6;i++)$("ebr_s"+i).addEventListener("change",ebrCalc);
+$("ebr_n").addEventListener("change",()=>ebrStatus(true));
+$("ebr_close").onclick=()=>$("ebrdlg").close();
+$("ebr_print").onclick=()=>{const c=ebrCtx.res;if(!c)return;const name=$("ebr_n").value.trim()||"(sin nombre)",ex=exactMatches(name);
+  const ap=last.q===name?last.rows.length:approxCount(name);
+  const listas=ex.length?"SÍ — coincidencia exacta ("+ex.length+"): "+[...new Set(ex.map(r=>r.lista+(r.pais?" / "+r.pais:"")))].join("; "):"NO — sin coincidencia exacta en la base consultada. Coincidencias aproximadas por revisar: "+ap;
+  const rows=EBR_VARS.map((x,i)=>"<tr><td>"+esc(x.k)+"</td><td>"+c.v[i]+" – "+NIVEL[c.v[i]-1]+": "+esc(x.o[c.v[i]-1])+"</td><td class=\"c\">"+c.v[i]+"</td></tr>").join("");
+  const f=new Date().toLocaleString("es-GT",{dateStyle:"long",timeStyle:"medium"}),lv=c.lv;
+  $("ficha").innerHTML="<h1>Ficha de Evaluación de Riesgo Inherente (EBR)</h1><div class=\"fm\">Fecha y hora de emisión: "+esc(f)+"</div>"
+   +"<table><tr><th style=\"width:30%\">Nombre evaluado</th><td>"+esc(name)+"</td></tr><tr><th>Resultado de búsqueda en listas</th><td>"+esc(listas)+"</td></tr><tr><th>Base consultada</th><td>"+db.length.toLocaleString("es")+" registros</td></tr></table>"
+   +"<table><thead><tr><th>Variable</th><th>Opción seleccionada</th><th class=\"c\">Puntaje</th></tr></thead><tbody>"+rows+"<tr><th colspan=\"2\">Puntaje total (6 a 24) · Promedio (1.00 a 4.00)</th><th class=\"c\">"+c.sum+" · "+c.avg.toFixed(2)+"</th></tr></tbody></table>"
+   +"<div class=\"fl\" style=\"color:"+lv.col[0]+";background:"+lv.col[1]+";border-color:"+lv.col[0]+"\">Riesgo Inherente: "+lv.n+" ("+lv.r+")<br>"+esc(lv.a)+"</div>"
+   +"<div class=\"sig\"><div>Elaborado por · Firma · Fecha</div><div>Revisado por (Oficial o Comité de Cumplimiento) · Firma · Fecha</div></div>"
+   +"<div class=\"fdisc\">"+DISC+"</div>";
+  window.print()};
+window.addEventListener("afterprint",()=>{$("ficha").innerHTML=""});
 (async()=>{try{
   const PARTES=[0,1,2,3,4].map(i=>"parte_0"+i+".csv");
   const res=await Promise.all(PARTES.map(f=>fetch(f).then(r=>r.ok?r.text():Promise.reject(new Error("HTTP "+r.status))).then(t=>({f,t:t.charCodeAt(0)===0xFEFF?t.slice(1):t})).catch(e=>({f,err:e.message}))));
@@ -159,6 +255,7 @@ $("out").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="
   db=data.map((row,i)=>{const o={id:i};COLS.forEach(k=>{const j=h.indexOf(k);o[k]=j>-1?(row[j]||"").trim():""});
     if(row.length!==h.length)irregular++;if(!o.nombre){o.nombre="(sin nombre)";sinNombre++}return o});
   db.forEach(o=>{o.estado=o.estado||"Vigente";mk(o)});
+  db.forEach(o=>{for(const n of IDX.get(o).j){let a=NIDX.get(n);if(!a)NIDX.set(n,a=[]);a.push(o)}});
   let c=db.length.toLocaleString("es")+" registros cargados ("+ok.length+" de "+PARTES.length+" archivos)";
   const av=[sinNombre&&sinNombre+" sin nombre",irregular&&irregular+" con columnas distintas al encabezado",csvOpen&&"comillas sin cerrar al final de los datos"].filter(Boolean);
   if(av.length)c+=" · "+av.join(", ");
