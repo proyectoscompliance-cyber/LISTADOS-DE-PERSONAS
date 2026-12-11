@@ -318,9 +318,9 @@ load();
 })();
 
 $("exp").onclick=()=>{const cell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const csv=[COLS.join(",")].concat(db.map(r=>COLS.map(k=>cell(r[k])).join(","))).join("\n");
-  $("out").innerHTML='<div class="meta">CSV listo para copiar (seleccione todo y copie):</div><textarea id="csvbox" rows="10" style="width:100%;font-family:monospace;font-size:12px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>';
-  const tb=$("csvbox");tb.value=csv;tb.focus();tb.select();$("home").classList.add("top")};
+  const csv="\uFEFF"+[COLS.join(",")].concat(db.map(r=>COLS.map(k=>cell(r[k])).join(","))).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));a.download="base_datosmaestro.csv";a.click();
+  $("out").innerHTML='<div class="meta">Archivo <b>base_datosmaestro.csv</b> descargado ('+db.length.toLocaleString("es")+' registros).</div>';$("home").classList.add("top")};
 </script>
 </body>
 </html>
