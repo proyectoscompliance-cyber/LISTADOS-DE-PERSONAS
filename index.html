@@ -65,9 +65,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .ebrst{font-size:13px;margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--chip)}
 .ebrst.hit{color:var(--warn)}
 .ebrres{margin:16px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.5}
-.lv{display:inline-block;padding:4px 14px;border-radius:14px;font-weight:700;font-size:14px}
-.lv1{background:#e6f4ea;color:#137333}.lv2{background:#e8f0fe;color:#0b57d0}.lv3{background:#fef3c7;color:#b45309}.lv4{background:#fce8e6;color:#b3261e}
-@media (prefers-color-scheme:dark){.lv1{background:#1e3a2a;color:#81c995}.lv2{background:#1d2f4d;color:#8ab4f8}.lv3{background:#4a3a10;color:#fbbc04}.lv4{background:#4a2321;color:#f28b82}}
+.lv{display:inline-block;padding:4px 14px;border-radius:14px;font-weight:700;font-size:14px;background:var(--lvbg);color:var(--lvc)}
+@media (prefers-color-scheme:dark){.lv{background:var(--lvbgd);color:var(--lvcd)}}
 .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 button.b:disabled{opacity:.4;cursor:default}
 #ficha{display:none}
@@ -110,6 +109,7 @@ body{background:none!important;color:#000!important}
 <div id="ficha"></div>
 <dialog id="ebrdlg">
   <h2 style="margin:0 0 4px;font-size:20px;font-weight:400">Evaluación de Riesgo Inherente (EBR)</h2>
+  <p id="ebr_cfginfo" style="margin:0 0 6px;font-size:12px;color:var(--mut)"></p>
   <label for="ebr_n">Nombre evaluado (editable)</label>
   <input id="ebr_n" type="text" autocomplete="off">
   <div class="ebrst" id="ebr_st"></div>
@@ -194,47 +194,85 @@ function approxCount(name){if(!norm(name))return 0;let n=0;for(const r of db)if(
 function updBar(q){const b=$("ebrbar");if(!q||exactMatches(q).length){b.hidden=true;return}
   b.hidden=false;b.innerHTML='<span>Sin coincidencia exacta para <b>'+esc(q)+'</b>.</span> <button class="b" data-ebr-q>Evaluar Riesgo (EBR)</button>'}
 $("ebrbar").addEventListener("click",e=>{if(e.target.closest("[data-ebr-q]"))openEBR(last.q||q.value.trim())});
-const NIVEL=["Bajo","Medio Bajo","Medio Alto","Alto"];
-const EBR_VARS=[
-{k:"Tipo de Proyecto",o:["Privado local estándar","Comercial / Servicios generales","Obra pública / Contratación con el Estado","Inmobiliario / Construcción / Fideicomiso / Offshore"]},
-{k:"Tipo de Cliente",o:["Persona Individual Nacional","Persona Jurídica Local","Extranjero no residente / Estructura compleja","PEP / Relacionado PEP / Coincidencia en listas"]},
-{k:"Producto",o:["Estándar / Consumo","Crédito / Financiamiento garantizado","Inversión / Activos de alto valor","Manejo intensivo de efectivo / Activos virtuales"]},
-{k:"Canal de Distribución",o:["Atención presencial directa en oficina/sucursal","Canales digitales propios con validación biométrica/KYC","Agentes, promotores o corredores externos autorizados","No presencial sin verificación directa / Terceros intermediarios no regulados"]},
-{k:"Tipo de Transacción",o:["Transferencia bancaria local trazable","Cheque nominativo / Pago electrónico","Transferencia internacional / Mixto","Efectivo / Operaciones fraccionadas / Terceros"]},
-{k:"Ubicación Geográfica",o:["Guatemala - Área Metropolitana","Departamentos del interior sin alerta","Departamentos fronterizos / Alta incidencia / Países cooperantes","Jurisdicciones de alto riesgo / Lista Gris o Negra GAFI"]}];
-const LV=[null,
-{n:"BAJO",c:"lv1",r:"6 a 10 pts | Promedio 1.00 – 1.75",a:"Debida Diligencia Simplificada",col:["#137333","#e6f4ea"]},
-{n:"MEDIO BAJO",c:"lv2",r:"11 a 15 pts | Promedio 1.76 – 2.50",a:"Debida Diligencia Estándar",col:["#0b57d0","#e8f0fe"]},
-{n:"MEDIO ALTO",c:"lv3",r:"16 a 19 pts | Promedio 2.51 – 3.25",a:"Debida Diligencia Ampliada",col:["#b45309","#fef3c7"]},
-{n:"ALTO",c:"lv4",r:"20 a 24 pts | Promedio 3.26 – 4.00",a:"Debida Diligencia Intensificada y escalamiento a Oficial/Comité de Cumplimiento",col:["#b3261e","#fce8e6"]}];
-const nivel=t=>LV[t<=10?1:t<=15?2:t<=19?3:4];
+/* ===== Configuración EBR (variables, opciones, puntajes y niveles) ===== */
+const EBR_DEFAULT={"nombre":"EBR por defecto","version":"1.0","actualizada":"","variables":[{"nombre":"Tipo de Proyecto","opciones":[{"texto":"Privado local estándar","puntaje":1},{"texto":"Comercial / Servicios generales","puntaje":2},{"texto":"Obra pública / Contratación con el Estado","puntaje":3},{"texto":"Inmobiliario / Construcción / Fideicomiso / Offshore","puntaje":4}]},{"nombre":"Tipo de Cliente","opciones":[{"texto":"Persona Individual Nacional","puntaje":1},{"texto":"Persona Jurídica Local","puntaje":2},{"texto":"Extranjero no residente / Estructura compleja","puntaje":3},{"texto":"PEP / Relacionado PEP / Coincidencia en listas","puntaje":4}]},{"nombre":"Producto","opciones":[{"texto":"Estándar / Consumo","puntaje":1},{"texto":"Crédito / Financiamiento garantizado","puntaje":2},{"texto":"Inversión / Activos de alto valor","puntaje":3},{"texto":"Manejo intensivo de efectivo / Activos virtuales","puntaje":4}]},{"nombre":"Canal de Distribución","opciones":[{"texto":"Atención presencial directa en oficina/sucursal","puntaje":1},{"texto":"Canales digitales propios con validación biométrica/KYC","puntaje":2},{"texto":"Agentes, promotores o corredores externos autorizados","puntaje":3},{"texto":"No presencial sin verificación directa / Terceros intermediarios no regulados","puntaje":4}]},{"nombre":"Tipo de Transacción","opciones":[{"texto":"Transferencia bancaria local trazable","puntaje":1},{"texto":"Cheque nominativo / Pago electrónico","puntaje":2},{"texto":"Transferencia internacional / Mixto","puntaje":3},{"texto":"Efectivo / Operaciones fraccionadas / Terceros","puntaje":4}]},{"nombre":"Ubicación Geográfica","opciones":[{"texto":"Guatemala - Área Metropolitana","puntaje":1},{"texto":"Departamentos del interior sin alerta","puntaje":2},{"texto":"Departamentos fronterizos / Alta incidencia / Países cooperantes","puntaje":3},{"texto":"Jurisdicciones de alto riesgo / Lista Gris o Negra GAFI","puntaje":4}]}],"preseleccion":{"variable":1,"puntaje":4},"niveles":[{"nombre":"BAJO","min":6,"max":10,"promMin":1.0,"promMax":1.75,"dd":"Debida Diligencia Simplificada","color":"#137333","fondo":"#e6f4ea","colorOsc":"#81c995","fondoOsc":"#1e3a2a"},{"nombre":"MEDIO BAJO","min":11,"max":15,"promMin":1.76,"promMax":2.5,"dd":"Debida Diligencia Estándar","color":"#0b57d0","fondo":"#e8f0fe","colorOsc":"#8ab4f8","fondoOsc":"#1d2f4d"},{"nombre":"MEDIO ALTO","min":16,"max":19,"promMin":2.51,"promMax":3.25,"dd":"Debida Diligencia Ampliada","color":"#b45309","fondo":"#fef3c7","colorOsc":"#fbbc04","fondoOsc":"#4a3a10"},{"nombre":"ALTO","min":20,"max":24,"promMin":3.26,"promMax":4.0,"dd":"Debida Diligencia Intensificada y escalamiento a Oficial/Comité de Cumplimiento","color":"#b3261e","fondo":"#fce8e6","colorOsc":"#f28b82","fondoOsc":"#4a2321"}]};
+function ebrRango(c){let a=0,b=0;for(const v of c.variables){const s=v.opciones.map(o=>o.puntaje);a+=Math.min(...s);b+=Math.max(...s)}return[a,b]}
+function ebrValidar(c){const e=[],hex=/^#[0-9a-f]{6}$/i;
+  if(!c||typeof c!=="object")return["La configuración no es un objeto JSON válido."];
+  if(!Array.isArray(c.variables)||!c.variables.length)return["Debe existir al menos una variable."];
+  if(c.variables.length>20)e.push("Máximo 20 variables.");
+  c.variables.forEach((v,i)=>{const n=i+1;
+    if(!v||typeof v.nombre!=="string"||!v.nombre.trim())e.push("Variable "+n+": falta el nombre.");
+    if(!v||!Array.isArray(v.opciones)||v.opciones.length<2){e.push("Variable "+n+": debe tener al menos 2 opciones.");return}
+    v.opciones.forEach((o,j)=>{if(!o||typeof o.texto!=="string"||!o.texto.trim())e.push("Variable "+n+", opción "+(j+1)+": falta el texto.");
+      if(!o||!Number.isInteger(o.puntaje)||o.puntaje<0||o.puntaje>100)e.push("Variable "+n+", opción "+(j+1)+": el puntaje debe ser un entero de 0 a 100.")})});
+  if(e.length)return e;
+  const[a,b]=ebrRango(c),n=c.variables.length;
+  if(!Array.isArray(c.niveles)||c.niveles.length<2)return e.concat("Debe haber al menos 2 niveles de riesgo.");
+  c.niveles.forEach((l,i)=>{const k="Nivel "+(i+1)+(l&&l.nombre?" ("+l.nombre+")":"");
+    if(!l||typeof l.nombre!=="string"||!l.nombre.trim())e.push(k+": falta el nombre.");
+    if(!l||!Number.isInteger(l.min)||!Number.isInteger(l.max))e.push(k+": el puntaje mínimo y el máximo deben ser enteros.");
+    else{if(l.min>l.max)e.push(k+": el mínimo no puede ser mayor que el máximo.");
+      if(i===0&&l.min!==a)e.push(k+": el primer nivel debe empezar en "+a+" (puntaje mínimo posible).");
+      if(i>0&&Number.isInteger(c.niveles[i-1].max)&&l.min!==c.niveles[i-1].max+1)e.push(k+": debe empezar en "+(c.niveles[i-1].max+1)+" (sin huecos ni solapes).");
+      if(i===c.niveles.length-1&&l.max!==b)e.push(k+": el último nivel debe terminar en "+b+" (puntaje máximo posible).")}
+    if(typeof l.promMin!=="number"||typeof l.promMax!=="number"||isNaN(l.promMin)||isNaN(l.promMax))e.push(k+": promedio mínimo y máximo deben ser números.");
+    ["color","fondo","colorOsc","fondoOsc"].forEach(f=>{if(!l||typeof l[f]!=="string"||!hex.test(l[f]))e.push(k+": el color «"+f+"» debe ser hexadecimal (#rrggbb).")})});
+  const p=c.preseleccion;
+  if(p&&p.variable!==-1){if(!Number.isInteger(p.variable)||p.variable<0||p.variable>=n)e.push("Regla preventiva: variable no válida.");
+    else if(!c.variables[p.variable].opciones.some(o=>o.puntaje===p.puntaje))e.push("Regla preventiva: el puntaje "+p.puntaje+" no existe en la variable «"+c.variables[p.variable].nombre+"».")}
+  return e}
+let EBR_FILE=null;
+let EBR={cfg:EBR_DEFAULT,src:"valores por defecto",warn:""};
+function ebrCargar(){let warn="";
+  try{const t=localStorage.getItem("ebr_config");
+    if(t){const c=JSON.parse(t),er=ebrValidar(c);
+      if(!er.length)return EBR={cfg:c,src:"configuración guardada en este navegador (localStorage)",warn};
+      warn="La configuración local «ebr_config» no es válida ("+er[0]+") y se ignoró. "}}catch(e){}
+  if(EBR_FILE)return EBR={cfg:EBR_FILE,src:"archivo ebr_config.json",warn};
+  return EBR={cfg:EBR_DEFAULT,src:"valores por defecto",warn}}
+fetch("ebr_config.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(c=>{if(c&&!ebrValidar(c).length)EBR_FILE=c}).catch(()=>{});
 const DISC="Descargo de Responsabilidad y Alcance de la Evaluación: El presente análisis de Riesgo Inherente constituye una herramienta preliminar de apoyo técnico y no sustituye, limita ni exime al Sujeto Obligado de ejecutar de manera integral los procedimientos de Debida Diligencia del Cliente (DDC), verificación documental, monitoreo continuo y demás controles exigidos por la normativa vigente en materia de prevención de lavado de dinero u otros activos y financiamiento del terrorismo. Los resultados y puntajes aquí reflejados tienen carácter estrictamente referencial y no constituyen por sí mismos un dictamen vinculante para determinar la procedencia o improcedencia de iniciar, mantener o finalizar una relación comercial o contractual con la persona evaluada. La decisión final corresponderá exclusivamente a las instancias internas autorizadas del Sujeto Obligado, con base en el expediente completo y el criterio del Oficial o Comité de Cumplimiento.";
-$("ebr_f").innerHTML=EBR_VARS.map((x,i)=>`<div><label for="ebr_s${i}">${x.k}</label><select id="ebr_s${i}"><option value="">Seleccione…</option>${x.o.map((t,j)=>`<option value="${j+1}">${j+1} – ${NIVEL[j]}: ${t}</option>`).join("")}</select></div>`).join("");
-let ebrCtx={res:null,ap:0};
-function openEBR(name){$("ebr_n").value=name||"";for(let i=0;i<6;i++)$("ebr_s"+i).value="";ebrStatus(true);ebrCalc();$("ebrdlg").showModal()}
-function ebrStatus(auto){const name=$("ebr_n").value.trim(),ex=exactMatches(name),el=$("ebr_st");
+let ebrCtx={res:null,ap:0,cfg:EBR_DEFAULT,src:""};
+const rangoTxt=l=>l.min+" a "+l.max+" pts | Promedio "+l.promMin.toFixed(2)+" – "+l.promMax.toFixed(2);
+const lvStyle=l=>"--lvbg:"+l.fondo+";--lvc:"+l.color+";--lvbgd:"+l.fondoOsc+";--lvcd:"+l.colorOsc;
+function ebrBuild(){const c=ebrCtx.cfg;
+  $("ebr_f").innerHTML=c.variables.map((x,i)=>`<div><label for="ebr_s${i}">${esc(x.nombre)}</label><select id="ebr_s${i}"><option value="">Seleccione…</option>${x.opciones.map((o,j)=>`<option value="${j}">${esc(o.puntaje+" – "+o.texto)}</option>`).join("")}</select></div>`).join("");
+  c.variables.forEach((x,i)=>$("ebr_s"+i).addEventListener("change",ebrCalc))}
+function openEBR(name){ebrCargar();ebrCtx={res:null,ap:0,cfg:EBR.cfg,src:EBR.src};ebrBuild();
+  const c=EBR.cfg;$("ebr_cfginfo").textContent=(EBR.warn||"")+"Configuración EBR: "+(c.nombre||"sin nombre")+" v"+(c.version||"—")+" · origen: "+EBR.src;
+  $("ebr_n").value=name||"";ebrStatus(true);ebrCalc();$("ebrdlg").showModal()}
+function ebrStatus(auto){const name=$("ebr_n").value.trim(),ex=exactMatches(name),el=$("ebr_st"),c=ebrCtx.cfg;
   const ap=name?(last.q===name?last.rows.length:approxCount(name)):0;ebrCtx.ap=ap;
   if(!name){el.className="ebrst";el.textContent="Escriba el nombre a evaluar.";return}
-  if(ex.length){let nota="";if(auto&&!$("ebr_s1").value){$("ebr_s1").value="4";nota=" Se preseleccionó Tipo de Cliente = 4; puede cambiarlo.";ebrCalc()}
+  if(ex.length){let nota="";const p=c.preseleccion,sel=p&&p.variable>=0?$("ebr_s"+p.variable):null;
+    if(sel&&auto&&!sel.value){const j=c.variables[p.variable].opciones.findIndex(o=>o.puntaje===p.puntaje);
+      if(j>-1){sel.value=String(j);nota=" Se preseleccionó «"+esc(c.variables[p.variable].nombre)+"» = "+p.puntaje+"; puede cambiarlo.";ebrCalc()}}
     el.className="ebrst hit";el.innerHTML="<b>Coincidencia exacta en listas:</b> SÍ ("+ex.length+") — "+esc([...new Set(ex.map(r=>r.lista))].join(", "))+"."+nota}
   else{el.className="ebrst";el.innerHTML="<b>Coincidencia exacta en listas:</b> NO. Coincidencias aproximadas por revisar: "+ap+"."}}
-function ebrCalc(){const v=[0,1,2,3,4,5].map(i=>+$("ebr_s"+i).value||0),done=v.filter(Boolean).length,sum=v.reduce((a,b)=>a+b,0),el=$("ebr_res");
-  if(done<6){el.innerHTML="Puntaje total: <b>"+(done?sum:"—")+"</b> / 24 (parcial) · Variables completadas: "+done+" de 6";$("ebr_print").disabled=true;ebrCtx.res=null;return}
-  const avg=sum/6,lv=nivel(sum);ebrCtx.res={v,sum,avg,lv};
-  el.innerHTML="Puntaje total: <b>"+sum+"</b> / 24 · Promedio: <b>"+avg.toFixed(2)+"</b><div style=\"margin:8px 0\"><span class=\"lv "+lv.c+"\">"+lv.n+"</span> <span style=\"font-size:12px;color:var(--mut)\">"+lv.r+"</span></div><div>"+lv.a+".</div>";
+function ebrCalc(){const c=ebrCtx.cfg,n=c.variables.length,[a,b]=ebrRango(c),el=$("ebr_res");
+  const v=c.variables.map((x,i)=>{const s=$("ebr_s"+i).value;return s===""?-1:+s});
+  const done=v.filter(j=>j>=0).length,pts=v.map((j,i)=>j>=0?c.variables[i].opciones[j].puntaje:0),sum=pts.reduce((x,y)=>x+y,0);
+  if(done<n){el.innerHTML="Puntaje total: <b>"+(done?sum:"—")+"</b> / "+b+" (parcial) · Variables completadas: "+done+" de "+n;$("ebr_print").disabled=true;ebrCtx.res=null;return}
+  const avg=sum/n,lv=c.niveles.find(l=>sum>=l.min&&sum<=l.max)||null;ebrCtx.res={v,pts,sum,avg,lv};
+  el.innerHTML="Puntaje total: <b>"+sum+"</b> / "+b+" · Promedio: <b>"+avg.toFixed(2)+"</b><div style=\"margin:8px 0\">"+
+    (lv?"<span class=\"lv\" style=\""+esc(lvStyle(lv))+"\">"+esc(lv.nombre)+"</span> <span style=\"font-size:12px;color:var(--mut)\">"+esc(rangoTxt(lv))+"</span></div><div>"+esc(lv.dd)+".</div>"
+       :"<b>Sin nivel definido para este puntaje.</b> Revise los rangos en la configuración EBR.</div>");
   $("ebr_print").disabled=false}
-for(let i=0;i<6;i++)$("ebr_s"+i).addEventListener("change",ebrCalc);
 $("ebr_n").addEventListener("change",()=>ebrStatus(true));
 $("ebr_close").onclick=()=>$("ebrdlg").close();
-$("ebr_print").onclick=()=>{const c=ebrCtx.res;if(!c)return;const name=$("ebr_n").value.trim()||"(sin nombre)",ex=exactMatches(name);
-  const ap=last.q===name?last.rows.length:approxCount(name);
-  const listas=ex.length?"SÍ — coincidencia exacta ("+ex.length+"): "+[...new Set(ex.map(r=>r.lista+(r.pais?" / "+r.pais:"")))].join("; "):"NO — sin coincidencia exacta en la base consultada. Coincidencias aproximadas por revisar: "+ap;
-  const rows=EBR_VARS.map((x,i)=>"<tr><td>"+esc(x.k)+"</td><td>"+c.v[i]+" – "+NIVEL[c.v[i]-1]+": "+esc(x.o[c.v[i]-1])+"</td><td class=\"c\">"+c.v[i]+"</td></tr>").join("");
-  const f=new Date().toLocaleString("es-GT",{dateStyle:"long",timeStyle:"medium"}),lv=c.lv;
+$("ebr_print").onclick=()=>{const r=ebrCtx.res,c=ebrCtx.cfg;if(!r)return;const name=$("ebr_n").value.trim()||"(sin nombre)",ex=exactMatches(name);
+  const ap=last.q===name?last.rows.length:approxCount(name),[a,b]=ebrRango(c),n=c.variables.length;
+  const listas=ex.length?"SÍ — coincidencia exacta ("+ex.length+"): "+[...new Set(ex.map(x=>x.lista+(x.pais?" / "+x.pais:"")))].join("; "):"NO — sin coincidencia exacta en la base consultada. Coincidencias aproximadas por revisar: "+ap;
+  const rows=c.variables.map((x,i)=>{const o=x.opciones[r.v[i]];return "<tr><td>"+esc(x.nombre)+"</td><td>"+esc(o.texto)+"</td><td class=\"c\">"+o.puntaje+"</td></tr>"}).join("");
+  const f=new Date().toLocaleString("es-GT",{dateStyle:"long",timeStyle:"medium"}),lv=r.lv;
+  const cfgTxt=(c.nombre||"sin nombre")+" v"+(c.version||"—")+" · origen: "+ebrCtx.src+(c.actualizada?" · actualizada: "+new Date(c.actualizada).toLocaleString("es-GT"):"");
+  const escala=c.niveles.map(l=>l.nombre+" "+l.min+"–"+l.max).join(" · ");
   $("ficha").innerHTML="<h1>Ficha de Evaluación de Riesgo Inherente (EBR)</h1><div class=\"fm\">Fecha y hora de emisión: "+esc(f)+"</div>"
-   +"<table><tr><th style=\"width:30%\">Nombre evaluado</th><td>"+esc(name)+"</td></tr><tr><th>Resultado de búsqueda en listas</th><td>"+esc(listas)+"</td></tr><tr><th>Base consultada</th><td>"+db.length.toLocaleString("es")+" registros</td></tr></table>"
-   +"<table><thead><tr><th>Variable</th><th>Opción seleccionada</th><th class=\"c\">Puntaje</th></tr></thead><tbody>"+rows+"<tr><th colspan=\"2\">Puntaje total (6 a 24) · Promedio (1.00 a 4.00)</th><th class=\"c\">"+c.sum+" · "+c.avg.toFixed(2)+"</th></tr></tbody></table>"
-   +"<div class=\"fl\" style=\"color:"+lv.col[0]+";background:"+lv.col[1]+";border-color:"+lv.col[0]+"\">Riesgo Inherente: "+lv.n+" ("+lv.r+")<br>"+esc(lv.a)+"</div>"
+   +"<table><tr><th style=\"width:30%\">Nombre evaluado</th><td>"+esc(name)+"</td></tr><tr><th>Resultado de búsqueda en listas</th><td>"+esc(listas)+"</td></tr><tr><th>Base consultada</th><td>"+db.length.toLocaleString("es")+" registros</td></tr><tr><th>Configuración EBR vigente</th><td>"+esc(cfgTxt)+"</td></tr><tr><th>Escala de clasificación (puntos)</th><td>"+esc(escala)+"</td></tr></table>"
+   +"<table><thead><tr><th>Variable</th><th>Opción seleccionada</th><th class=\"c\">Puntaje</th></tr></thead><tbody>"+rows+"<tr><th colspan=\"2\">Puntaje total ("+a+" a "+b+") · Promedio ("+(a/n).toFixed(2)+" a "+(b/n).toFixed(2)+")</th><th class=\"c\">"+r.sum+" · "+r.avg.toFixed(2)+"</th></tr></tbody></table>"
+   +(lv?"<div class=\"fl\" style=\"color:"+esc(lv.color)+";background:"+esc(lv.fondo)+";border-color:"+esc(lv.color)+"\">Riesgo Inherente: "+esc(lv.nombre)+" ("+esc(rangoTxt(lv))+")<br>"+esc(lv.dd)+"</div>"
+       :"<div class=\"fl\" style=\"border-color:#000\">Riesgo Inherente: sin nivel definido para "+r.sum+" puntos</div>")
    +"<div class=\"sig\"><div>Elaborado por · Firma · Fecha</div><div>Revisado por (Oficial o Comité de Cumplimiento) · Firma · Fecha</div></div>"
    +"<div class=\"fdisc\">"+DISC+"</div>";
   window.print()};
