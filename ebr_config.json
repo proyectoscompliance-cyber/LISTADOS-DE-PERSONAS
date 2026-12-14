@@ -1,0 +1,14 @@
+{"nombre":"EBR por defecto","version":"1.0","actualizada":"",
+"variables":[
+{"nombre":"Tipo de Proyecto","opciones":[{"texto":"Privado local estándar","puntaje":1},{"texto":"Comercial / Servicios generales","puntaje":2},{"texto":"Obra pública / Contratación con el Estado","puntaje":3},{"texto":"Inmobiliario / Construcción / Fideicomiso / Offshore","puntaje":4}]},
+{"nombre":"Tipo de Cliente","opciones":[{"texto":"Persona Individual Nacional","puntaje":1},{"texto":"Persona Jurídica Local","puntaje":2},{"texto":"Extranjero no residente / Estructura compleja","puntaje":3},{"texto":"PEP / Relacionado PEP / Coincidencia en listas","puntaje":4}]},
+{"nombre":"Producto","opciones":[{"texto":"Estándar / Consumo","puntaje":1},{"texto":"Crédito / Financiamiento garantizado","puntaje":2},{"texto":"Inversión / Activos de alto valor","puntaje":3},{"texto":"Manejo intensivo de efectivo / Activos virtuales","puntaje":4}]},
+{"nombre":"Canal de Distribución","opciones":[{"texto":"Atención presencial directa en oficina/sucursal","puntaje":1},{"texto":"Canales digitales propios con validación biométrica/KYC","puntaje":2},{"texto":"Agentes, promotores o corredores externos autorizados","puntaje":3},{"texto":"No presencial sin verificación directa / Terceros intermediarios no regulados","puntaje":4}]},
+{"nombre":"Tipo de Transacción","opciones":[{"texto":"Transferencia bancaria local trazable","puntaje":1},{"texto":"Cheque nominativo / Pago electrónico","puntaje":2},{"texto":"Transferencia internacional / Mixto","puntaje":3},{"texto":"Efectivo / Operaciones fraccionadas / Terceros","puntaje":4}]},
+{"nombre":"Ubicación Geográfica","opciones":[{"texto":"Guatemala - Área Metropolitana","puntaje":1},{"texto":"Departamentos del interior sin alerta","puntaje":2},{"texto":"Departamentos fronterizos / Alta incidencia / Países cooperantes","puntaje":3},{"texto":"Jurisdicciones de alto riesgo / Lista Gris o Negra GAFI","puntaje":4}]}],
+"preseleccion":{"variable":1,"puntaje":4},
+"niveles":[
+{"nombre":"BAJO","min":6,"max":10,"promMin":1.00,"promMax":1.75,"dd":"Debida Diligencia Simplificada","color":"#137333","fondo":"#e6f4ea","colorOsc":"#81c995","fondoOsc":"#1e3a2a"},
+{"nombre":"MEDIO BAJO","min":11,"max":15,"promMin":1.76,"promMax":2.50,"dd":"Debida Diligencia Estándar","color":"#0b57d0","fondo":"#e8f0fe","colorOsc":"#8ab4f8","fondoOsc":"#1d2f4d"},
+{"nombre":"MEDIO ALTO","min":16,"max":19,"promMin":2.51,"promMax":3.25,"dd":"Debida Diligencia Ampliada","color":"#b45309","fondo":"#fef3c7","colorOsc":"#fbbc04","fondoOsc":"#4a3a10"},
+{"nombre":"ALTO","min":20,"max":24,"promMin":3.26,"promMax":4.00,"dd":"Debida Diligencia Intensificada y escalamiento a Oficial/Comité de Cumplimiento","color":"#b3261e","fondo":"#fce8e6","colorOsc":"#f28b82","fondoOsc":"#4a2321"}]}
