@@ -1,324 +1,196 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<title>Consulta de personas Designadas</title>
-<meta name="claude:search" content="Buscador de personas designadas con interfaz minimalista tipo Google. Permite consultar por nombre o alias con tolerancia a errores ortográficos, agregar registros, importar y exportar CSV. Los datos de ejemplo son ficticios.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- ============ INICIO: Configuración EBR (pegar justo antes de </body> en admin.html) ============ -->
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#fff;--fg:#202124;--mut:#5f6368;--line:#dfe1e5;--link:#1a0dab;--url:#188038;--chip:#f1f3f4;--accent:#1a73e8;--warn:#b3261e;--shadow:0 1px 6px rgba(32,33,36,.28)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#202124;--fg:#e8eaed;--mut:#9aa0a6;--line:#5f6368;--link:#8ab4f8;--url:#81c995;--chip:#303134;--accent:#8ab4f8;--warn:#f28b82;--shadow:0 1px 6px rgba(0,0,0,.6)}}
-:root[data-theme="dark"]{--bg:#202124;--fg:#e8eaed;--mut:#9aa0a6;--line:#5f6368;--link:#8ab4f8;--url:#81c995;--chip:#303134;--accent:#8ab4f8;--warn:#f28b82;--shadow:0 1px 6px rgba(0,0,0,.6)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:Arial,"Helvetica Neue",sans-serif;min-height:100vh}
-main{max-width:720px;margin:0 auto;padding:0 16px 48px}
-.home{padding-top:14vh;transition:padding .2s}
-.searching .home,.home.top{padding-top:20px}
-h1{font-family:"Product Sans",Arial,sans-serif;font-weight:400;font-size:clamp(34px,9vw,60px);text-align:center;margin:0 0 24px;letter-spacing:-1px}
-.top h1{font-size:26px;text-align:left;margin:0 0 12px}
-.box{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:26px;padding:0 18px;height:48px;background:var(--bg)}
-.box:hover,.box:focus-within{box-shadow:var(--shadow);border-color:transparent}
-.box svg{flex:none;fill:var(--mut)}
-.box input{flex:1;border:0;outline:0;background:transparent;color:var(--fg);font-size:16px;height:100%;min-width:0}
-.x{border:0;background:none;color:var(--mut);font-size:22px;cursor:pointer;display:none}
-.btns{display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap}
-.top .btns{display:none}
-button.b{background:var(--chip);color:var(--fg);border:1px solid var(--chip);border-radius:4px;padding:10px 16px;font-size:14px;cursor:pointer}
-button.b:hover{border-color:var(--line);box-shadow:0 1px 1px rgba(0,0,0,.1)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.meta{color:var(--mut);font-size:13px;margin:16px 0 8px}
-.res{margin:0 0 26px}
-.res .u{font-size:13px;color:var(--url);margin-bottom:2px}
-.res a.t{font-size:20px;color:var(--link);text-decoration:none;cursor:pointer;display:inline-block}
-.res a.t:hover{text-decoration:underline}
-.res p{margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--fg)}
-.tag{display:inline-block;font-size:12px;background:var(--chip);border-radius:10px;padding:2px 9px;margin-right:6px;color:var(--mut)}
-.tag.act{color:var(--warn)}
-mark{background:none;font-weight:bold;color:inherit}
-.res .ed,.res .del{padding:4px 14px;font-size:13px}
-button.b.del{background:#fce8e6;color:#b3261e;border-color:#fce8e6}
-button.b.del:hover{border-color:#f5b5b0}
-@media (prefers-color-scheme:dark){button.b.del{background:#4a2321;color:#f28b82;border-color:#4a2321}button.b.del:hover{border-color:#8c4a45}}
-.note{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--chip);font-size:14px}
-dialog.wide{max-width:960px;width:calc(100% - 24px)}
-.ddwrap{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.ddt{border-collapse:collapse;width:100%;font-size:12px;min-width:760px}
-.ddt th{position:sticky;top:0;background:var(--bg);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
-.ddt td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-.ddt tr.keep td{background:#e6f4ea;color:#137333}
-.ddt tr.del td{background:#fce8e6;color:#b3261e}
-@media (prefers-color-scheme:dark){.ddt tr.keep td{background:#1e3a2a;color:#81c995}.ddt tr.del td{background:#4a2321;color:#f28b82}}
-.res .mot{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.res .mot.open{display:block;-webkit-line-clamp:unset;overflow:visible}
-.res .more{display:none;font-size:13px;color:var(--link);cursor:pointer;margin-top:2px;text-decoration:none}
-.res .more.show{display:inline-block}
-.res .more:hover{text-decoration:underline}
-.dym{font-size:16px;margin:14px 0}
-.dym a{color:var(--link);font-style:italic;cursor:pointer}
-.detail{border:1px solid var(--line);border-radius:12px;padding:16px;margin:8px 0 26px}
-.detail h2{margin:0 0 10px;font-size:22px;font-weight:400}
-.detail dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;margin:0;font-size:14px}
-.detail dt{color:var(--mut)}.detail dd{margin:0}
-dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);max-width:480px;width:calc(100% - 32px);padding:20px}
-dialog::backdrop{background:rgba(0,0,0,.5)}
-label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
-dialog input,dialog select,dialog textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px}
-.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
-.foot{text-align:center;color:var(--mut);font-size:12px;margin-top:40px;line-height:1.6}
-.empty{color:var(--mut);margin:24px 0}
+body.ec-open #home,body.ec-open #out,body.ec-open #note,body.ec-open #ebrbar{display:none!important}
+#ebrcfg{margin:20px 0 40px;font-size:14px;color:var(--fg,#202124)}
+#ebrcfg[hidden]{display:none}
+#ebrcfg h2{font-weight:400;font-size:24px;margin:0 0 6px}
+#ebrcfg h3{font-weight:700;font-size:15px;margin:26px 0 8px}
+#ebrcfg .ec_mut{color:var(--mut,#5f6368);font-size:13px;margin:0 0 10px}
+#ebrcfg input,#ebrcfg textarea,#ebrcfg select{border:1px solid var(--line,#dfe1e5);border-radius:6px;padding:7px 9px;background:var(--bg,#fff);color:var(--fg,#202124);font:inherit;font-size:14px}
+#ebrcfg label{display:block;font-size:12px;color:var(--mut,#5f6368)}
+#ebrcfg label input,#ebrcfg label textarea,#ebrcfg label select{display:block;width:100%;margin-top:3px}
+.ecb{background:var(--chip,#f1f3f4);color:var(--fg,#202124);border:1px solid var(--chip,#f1f3f4);border-radius:4px;padding:8px 14px;font-size:13px;cursor:pointer}
+.ecb:hover{border-color:var(--line,#dfe1e5)}
+.ecb:disabled{opacity:.4;cursor:default}
+.ecb.pri{background:var(--accent,#1a73e8);border-color:var(--accent,#1a73e8);color:#fff}
+.ecb.dng{background:#fce8e6;border-color:#fce8e6;color:#b3261e}
+@media (prefers-color-scheme:dark){.ecb.dng{background:#4a2321;border-color:#4a2321;color:#f28b82}}
+.ec_box{padding:9px 12px;border-radius:8px;background:var(--chip,#f1f3f4);margin:0 0 12px}
+.ec_err{color:var(--warn,#b3261e);font-size:13px;margin:12px 0}
+.ec_err ul{margin:4px 0 0 18px;padding:0}
+.ec_row{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.ec_var,.ec_lv{border:1px solid var(--line,#dfe1e5);border-radius:10px;padding:12px;margin:0 0 12px}
+.ec_vh{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.ec_vh input{flex:1;min-width:180px;font-weight:700}
+.ec_opt{display:flex;gap:6px;margin:0 0 6px}
+.ec_opt .ec_pt{width:70px;flex:none}
+.ec_opt .ec_tx{flex:1;min-width:0}
+.ec_ico{width:34px;padding:6px 0;text-align:center}
+.ec_grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:8px;margin:8px 0}
+.ec_cols{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.ec_cols input[type=color]{height:34px;padding:2px}
+.ec_bd{display:inline-block;padding:4px 14px;border-radius:14px;font-weight:700;font-size:13px;margin-right:6px}
+.ec_btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px;grid-template-columns:none}
+#ebrjson,#ebrreset{border:1px solid var(--line,#dfe1e5);border-radius:12px;background:var(--bg,#fff);color:var(--fg,#202124);width:calc(100% - 24px);max-width:640px;padding:18px}
+#ebrjson::backdrop,#ebrreset::backdrop{background:rgba(0,0,0,.5)}
+#ebrjson textarea{width:100%;height:240px;font-family:monospace;font-size:12px;border:1px solid var(--line,#dfe1e5);border-radius:8px;padding:8px;background:var(--bg,#fff);color:var(--fg,#202124)}
+@media (max-width:620px){.ec_row,.ec_grid,.ec_cols{grid-template-columns:1fr 1fr}}
 </style>
-</head>
-<body>
-<main id="app">
-  <div class="home" id="home">
-    <h1>Personas designadas</h1>
-    <div class="box" role="search">
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-      <input id="q" type="search" autocomplete="off" placeholder="Buscar por nombre, alias o documento" aria-label="Buscar">
-      <button class="x" id="clr" aria-label="Borrar búsqueda">×</button>
-    </div>
-    <div class="btns">
-      <button class="b" id="go">Buscar en Listas y Web</button>
-      <button class="b" id="all">Ver todos los registros</button>
-    </div>
-  </div>
-  <div id="note" class="note" role="status" hidden></div>
-  <div id="out"></div>
-  <div class="foot">
-    <button class="b" id="add">Agregar registro</button>
-    <button class="b" id="imp">Importar listas (OFAC, ONU, UE, CSV)</button>
-    <button class="b" id="exp">Exportar CSV</button>
-    <button class="b" id="dedup">Eliminar duplicados</button>
-    <input type="file" id="file" accept=".csv,.xml,text/csv,text/xml" multiple hidden>
-    <button class="b" id="tpl">Plantilla CSV</button>
-    <p id="count"></p>
-    <p style="max-width:660px;margin:14px auto 0;padding:10px 14px;border-radius:8px;background:var(--chip);color:var(--warn);font-weight:bold;text-align:center;line-height:1.45">⚠️ Advertencia de Administración: Las modificaciones, cargas o eliminaciones realizadas son irreversibles y no podrán recuperarse. Verifique cuidadosamente la exactitud de los datos antes de ejecutar cualquier cambio y recuerde exportar su respaldo CSV actualizado.</p>
-    <p style="text-align:justify;max-width:660px;margin:14px auto 0;line-height:1.5"><b>Aviso Legal y Limitación de Responsabilidad:</b> La información presentada en esta plataforma tiene carácter estrictamente referencial y de apoyo para procesos internos de debida diligencia. Los resultados provienen de fuentes públicas y listas internacionales vigentes a la fecha de su última actualización; la existencia de una coincidencia nominal (homónimo) no constituye prueba de culpabilidad ni reemplaza la verificación documental directa ante las autoridades emisoras. Queda prohibida la reproducción, distribución o utilización indebida de estos datos para fines distintos a la prevención de riesgos, así como para actos de difamación o vulneración de derechos. El usuario asume total responsabilidad por la interpretación y el uso que dé a los resultados obtenidos.</p>
-  </div>
-</main>
 
-<dialog id="dlg">
-  <h2 id="dtitle" style="margin:0 0 4px;font-size:20px;font-weight:400">Agregar registro</h2>
-  <label for="f_n">Nombre completo</label><input id="f_n">
-  <label for="f_a">Alias (separados por ;)</label><input id="f_a">
-  <label for="f_p">Nacionalidad</label><input id="f_p">
-  <label for="f_f">Fecha de nacimiento</label><input id="f_f" placeholder="AAAA-MM-DD">
-  <label for="f_d">Documento</label><input id="f_d">
-  <label for="f_l">Lista</label><input id="f_l" placeholder="Ej. ONU, OFAC, interna">
-  <label for="f_e">Estado</label><select id="f_e"><option>Vigente</option><option>Retirada</option></select>
-  <label for="f_m">Motivo</label><textarea id="f_m" rows="3"></textarea>
-  <p id="err" style="color:var(--warn);font-size:13px;margin:8px 0 0"></p>
-  <div class="row"><button class="b" id="cx">Cancelar</button><button class="b" id="sv" style="background:var(--accent);color:#fff">Guardar</button></div>
+<section id="ebrcfg" hidden>
+  <h2>Configuración EBR</h2>
+  <p class="ec_mut">Edite las variables, sus opciones y puntajes, la regla preventiva y los niveles de riesgo del módulo de Evaluación de Riesgo Inherente. Los cambios no se aplican hasta pulsar «Guardar configuración EBR».</p>
+  <div class="ec_box" id="ec_status" role="status"></div>
+  <div class="ec_row">
+    <label>Nombre de la configuración<input id="ec_nombre" maxlength="80"></label>
+    <label>Versión<input id="ec_version" maxlength="20"></label>
+  </div>
+  <h3>Variables, opciones y puntajes</h3>
+  <div id="ec_vars"></div>
+  <button class="ecb" id="ec_addvar" type="button">+ Agregar variable</button>
+  <h3>Regla preventiva ante coincidencia exacta en listas</h3>
+  <p class="ec_mut">Si la persona consultada tiene coincidencia exacta, el módulo preselecciona esta opción (el analista puede cambiarla).</p>
+  <div class="ec_row"><label>Variable<select id="ec_pre_v"></select></label><label>Puntaje a preseleccionar<select id="ec_pre_p"></select></label></div>
+  <h3>Niveles de riesgo</h3>
+  <p class="ec_mut" id="ec_rango"></p>
+  <div id="ec_lvls"></div>
+  <button class="ecb" id="ec_auto" type="button">Autocalcular promedios desde los puntajes</button>
+  <div class="ec_err" id="ec_errs" role="alert"></div>
+  <div class="ec_btns">
+    <button class="ecb pri" id="ec_save" type="button">Guardar configuración EBR</button>
+    <button class="ecb" id="ec_io" type="button">Exportar / Importar configuración EBR (JSON)</button>
+    <button class="ecb dng" id="ec_reset" type="button">Restaurar valores por defecto</button>
+    <button class="ecb" id="ec_back" type="button">← Volver a la base de datos</button>
+  </div>
+</section>
+
+<dialog id="ebrjson">
+  <h2 style="margin:0 0 8px;font-size:20px;font-weight:400">Exportar / Importar configuración EBR</h2>
+  <p class="ec_mut" style="font-size:13px;color:var(--mut,#5f6368)">El cuadro muestra la configuración del formulario. Para importar, pegue un JSON y use «Cargar JSON del cuadro», o elija un archivo. Lo cargado no se aplica hasta guardarlo.</p>
+  <textarea id="ec_json" spellcheck="false" aria-label="Configuración EBR en JSON"></textarea>
+  <div id="ec_jmsg" class="ec_err" style="margin:8px 0"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="ecb" id="ec_dl" type="button">Descargar ebr_config.json</button>
+    <button class="ecb" id="ec_cp" type="button">Copiar</button>
+    <button class="ecb" id="ec_ld" type="button">Cargar JSON del cuadro</button>
+    <button class="ecb" id="ec_fp" type="button">Elegir archivo…</button>
+    <button class="ecb" id="ec_jx" type="button">Cerrar</button>
+    <input type="file" id="ec_file" accept=".json,application/json" hidden>
+  </div>
 </dialog>
-<dialog id="cdlg">
-  <p style="margin:0 0 6px;font-size:16px">¿Seguro que deseas eliminar este registro?</p>
-  <p id="cname" style="margin:0;font-weight:700;font-size:14px"></p>
-  <div class="row"><button class="b" id="cno">Cancelar</button><button class="b del" id="cyes">Eliminar</button></div>
-</dialog>
-<dialog id="ddlg" class="wide">
-  <h2 style="margin:0 0 6px;font-size:20px;font-weight:400">Revisar duplicados</h2>
-  <p id="ddsum" style="margin:0 0 4px;font-size:14px"></p>
-  <p id="ddmore" style="margin:0 0 10px;font-size:12px;color:var(--mut)"></p>
-  <div class="ddwrap"><table class="ddt"><thead><tr><th>Decisión</th><th>Nombre</th><th>Lista</th><th>Alias</th><th>País</th><th>Nacimiento</th><th>Documento</th><th>Motivo</th><th>Casillas · texto</th></tr></thead><tbody id="ddbody"></tbody></table></div>
-  <div class="row"><button class="b" id="ddno">Cancelar</button><button class="b del" id="ddyes">Confirmar y eliminar</button></div>
+
+<dialog id="ebrreset">
+  <p style="margin:0 0 6px;font-size:16px">¿Restaurar los valores por defecto del EBR?</p>
+  <p style="margin:0;font-size:13px;color:var(--mut,#5f6368)">Se reemplazarán variables, opciones, puntajes y rangos por los originales (6 variables; cortes 6–10, 11–15, 16–19 y 20–24) y se guardarán como configuración vigente.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="ecb" id="ec_rx" type="button">Cancelar</button><button class="ecb dng" id="ec_ry" type="button">Restaurar</button></div>
 </dialog>
 
 <script>
-const SEED = [];
-const XLS = [];
-let db = [], idb = null; const IDX = new WeakMap();
-function mk(r){const nm=[r.nombre,...(r.alias||"").split(";")].map(norm).filter(Boolean);const x={n:nm.map(s=>s.split(" ")),d:norm(r.doc).split(" "),j:nm};IDX.set(r,x);return x}
-function prep(){db.forEach(mk)}
-function openDB(){return new Promise(res=>{try{const r=indexedDB.open("pd",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
-async function load(){idb=await openDB();if(idb){await new Promise(res=>{try{const g=idb.transaction("kv").objectStore("kv").get("db");g.onsuccess=()=>{if(Array.isArray(g.result))db=g.result;res()};g.onerror=()=>res()}catch(e){res()}})}db=db.filter(r=>!String(r.id).startsWith("xls:")&&!/^Registro ficticio/.test(r.motivo||"")).concat(XLS.map((x,i)=>({id:"xls:"+i,nombre:x[0],alias:"",pais:x[1],fecha:"",doc:"",lista:x[2],estado:"Vigente",motivo:"Fuente: "+x[3]})));save();upd();run(q.value.trim())}
-function save(){prep();if(!idb)return;try{idb.transaction("kv","readwrite").objectStore("kv").put(db,"db")}catch(e){}}
-const $=id=>document.getElementById(id);
-const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
-function tokScore(t,words){let best=0;for(const w of words){let s=0;if(w===t)s=1;else if(w.startsWith(t))s=.85;else if(t.length>3&&w.includes(t))s=.6;else if(t.length>3){const d=lev(t,w);const tol=t.length>6?2:1;if(d<=tol)s=.7-d*.1}best=Math.max(best,s)}return best}
-function score(r,q){const qt=norm(q).split(" ").filter(Boolean);if(!qt.length)return 0;
-  const x=IDX.get(r)||mk(r);let total=0;
-  for(const t of qt){let b=0;for(const n of x.n)b=Math.max(b,tokScore(t,n));b=Math.max(b,tokScore(t,x.d));if(b===0)return 0;total+=b}
-  const avg=total/qt.length;const full=x.j.includes(norm(q))?.3:0;return avg+full}
-function hl(text,q){let out=esc(text);const ts=norm(q).split(" ").filter(t=>t.length>1);
-  return out.split(/(\s+)/).map(w=>{const nw=norm(w);return nw&&ts.some(t=>nw.startsWith(t)||(t.length>3&&lev(t,nw)<=1))?"<mark>"+w+"</mark>":w}).join("")}
-function suggest(q){const qs=norm(q);let best=null,bd=99;
-  for(const r of db){for(const n of [r.nombre,...(r.alias||"").split(";")]){const nn=norm(n);for(const w of nn.split(" ")){for(const t of qs.split(" ")){if(t.length>3&&w!==t){const d=lev(t,w);if(d<bd&&d<=2){bd=d;best=qs.replace(t,w)}}}}}}return best}
-function card(r,q){const alias=r.alias?`<p>También conocido como: ${hl(r.alias.split(";").join(", "),q)}</p>`:"";
-  return `<div class="res"><div class="u">${esc(r.lista)} › ${esc(r.pais)}</div><a class="t" tabindex="0" data-id="${r.id}">${hl(r.nombre,q)}</a>
-  <p><span class="tag ${r.estado==="Vigente"?"act":""}">${esc(r.estado)}</span><span class="tag">${esc(r.pais)}</span>${r.fecha?`<span class="tag">Nac. ${esc(r.fecha)}</span>`:""}</p>${alias}<p class="mot">${esc(r.motivo)}</p><a class="more" role="button" tabindex="0">Ver más</a><p><button class="b ed" data-edit="${esc(r.id)}">Editar</button> <button class="b del" data-del="${esc(r.id)}">Eliminar</button></p></div>`}
-function detail(r){const f=[["Nombre",r.nombre],["Alias",(r.alias||"—").split(";").join(", ")],["Nacionalidad",r.pais||"—"],["Nacimiento",r.fecha||"—"],["Documento",r.doc||"—"],["Lista",r.lista||"—"],["Estado",r.estado],["Motivo",r.motivo||"—"]];
-  return `<div class="detail"><h2>${esc(r.nombre)}</h2><dl>${f.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl></div>`}
-function run(q,all){const out=$("out");$("clr").style.display=q?"block":"none";
-  if(!q&&!all){out.innerHTML="";$("home").classList.remove("top");document.body.classList.remove("searching");return}
-  $("home").classList.add("top");
-  let rows=all?db.map(r=>({r,s:1})):db.map(r=>({r,s:score(r,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
-  const tot=rows.length;rows=rows.slice(0,100);
-  let h=`<div class="meta">Aproximadamente ${tot} resultado${tot===1?"":"s"}${tot>100?" (se muestran los primeros 100)":""}</div>`;
-  if(!all&&tot<3){const sg=suggest(q);if(sg&&sg!==norm(q))h+=`<div class="dym">Quizás quiso decir: <a tabindex="0" data-s="${esc(sg)}">${esc(sg)}</a></div>`}
-  if(!rows.length)h+=`<div class="empty">No se encontraron coincidencias para <b>${esc(q)}</b>. Revise la ortografía o pruebe con otro alias o un número de documento.</div>`;
-  h+=rows.map(x=>card(x.r,all?"":q)).join("");out.innerHTML=h;clampCheck()}
-function clampCheck(){document.querySelectorAll("#out .res").forEach(c=>{const m=c.querySelector(".mot"),l=c.querySelector(".more");if(!m||!l)return;
-  if(m.classList.contains("open")){l.classList.add("show");return}l.classList.toggle("show",m.scrollHeight>m.clientHeight+1)})}
-window.addEventListener("resize",clampCheck);
-const q=$("q");
-let tm;q.addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>run(q.value.trim()),150)});
-q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();buscarTodo()}});
-function buscarTodo(){const t=q.value.trim().replace(/"/g," ").replace(/\s+/g," ").trim();run(q.value.trim());if(!t)return;
-  const ex='"'+t+'"';const g=s=>"https://www.google.com/search?q="+encodeURIComponent(s);
-  [g(ex),g("site:guatecompras.gt "+ex),g("site:interpol.int "+ex),g("site:cicig.org "+ex)].forEach(u=>window.open(u,"_blank","noopener"))}
-$("go").onclick=buscarTodo;
-$("all").onclick=()=>{q.value="";run("",true)};
-$("clr").onclick=()=>{q.value="";run("");q.focus()};
-$("out").addEventListener("click",e=>{const dl=e.target.closest("[data-del]");if(dl){askDelete(dl.dataset.del);return}
-  const mb=e.target.closest(".more");if(mb){const m=mb.closest(".res").querySelector(".mot");const o=m.classList.toggle("open");mb.textContent=o?"Ver menos":"Ver más";return}
-  const eb=e.target.closest("[data-edit]");if(eb){const r=db.find(x=>String(x.id)===eb.dataset.edit);if(r)openForm(r);return}
-  const t=e.target.closest("[data-id],[data-s]");if(!t)return;
-  if(t.dataset.s){q.value=t.dataset.s;run(t.dataset.s);return}
-  const r=db.find(x=>x.id==t.dataset.id);const card=t.closest(".res");const nxt=card.nextElementSibling;
-  if(nxt&&nxt.classList.contains("detail")){nxt.remove();return}card.insertAdjacentHTML("afterend",detail(r))});
-$("out").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="A")e.target.click()});
-function upd(){$("count").textContent=db.length+" registros en la base de datos"}upd();
-const dlg=$("dlg");
-let editId=null;const FK={n:"nombre",a:"alias",p:"pais",f:"fecha",d:"doc",l:"lista",e:"estado",m:"motivo"};
-function openForm(r){editId=r?r.id:null;$("err").textContent="";$("dtitle").textContent=r?"Editar registro":"Agregar registro";$("sv").textContent=r?"Guardar cambios":"Guardar";
-  for(const k in FK){const el=$("f_"+k);const v=r?(r[FK[k]]||""):(k==="e"?"Vigente":"");if(k==="e"&&![...el.options].some(o=>o.value===v))el.add(new Option(v,v));el.value=v}
-  dlg.showModal()}
-$("add").onclick=()=>openForm(null);
-$("cx").onclick=()=>dlg.close();
-const cdlg=$("cdlg");let delId=null;
-function notice(t){const n=$("note");n.textContent=t;n.hidden=false;clearTimeout(notice.t);notice.t=setTimeout(()=>{n.hidden=true},7000)}
-function askDelete(id){const r=db.find(x=>String(x.id)===String(id));if(!r)return;delId=r.id;$("cname").textContent=r.nombre;cdlg.showModal()}
-$("cno").onclick=()=>cdlg.close();
-cdlg.addEventListener("close",()=>{delId=null});
-$("cyes").onclick=()=>{const id=delId;cdlg.close();if(id===null)return;db=db.filter(x=>String(x.id)!==String(id));save();upd();run(q.value.trim());notice("Registro eliminado.")};
-const DF=["alias","pais","fecha","doc","motivo"];
-const fillOf=r=>DF.filter(k=>(r[k]||"").trim()).length;
-const textOf=r=>DF.reduce((a,k)=>a+(r[k]||"").trim().length,0);
-let ddDel=null;
-$("dedup").onclick=()=>{const g=new Map();for(const r of db){const k=norm(r.nombre)+"|"+norm(r.lista);(g.get(k)||g.set(k,[]).get(k)).push(r)}
-  const pairs=[],del=new Set();let groups=0;
-  for(const a of g.values()){if(a.length<2)continue;groups++;
-    let keep=a[0];for(const r of a){if(fillOf(r)>fillOf(keep)||(fillOf(r)===fillOf(keep)&&textOf(r)>textOf(keep)))keep=r}
-    for(const r of a)if(r!==keep){del.add(r);pairs.push([keep,r])}}
-  if(!del.size){notice("No se encontraron registros duplicados.");return}
-  ddDel=del;
-  const row=(r,t)=>`<tr class="${t}"><td><b>${t==="keep"?"CONSERVAR":"ELIMINAR"}</b></td><td>${esc(r.nombre)}</td><td>${esc(r.lista)}</td><td>${esc(r.alias)}</td><td>${esc(r.pais)}</td><td>${esc(r.fecha)}</td><td>${esc(r.doc)}</td><td>${esc((r.motivo||"").slice(0,90))}${(r.motivo||"").length>90?"…":""}</td><td>${fillOf(r)}/5 · ${textOf(r)}</td></tr>`;
-  $("ddsum").textContent=del.size.toLocaleString("es")+" registros duplicados detectados en "+groups.toLocaleString("es")+" grupos (mismo nombre y lista). Se conserva el más completo de cada grupo.";
-  $("ddmore").textContent=pairs.length>100?"Se muestran los primeros 100 de "+pairs.length.toLocaleString("es")+" pares; al confirmar se eliminarán los "+del.size.toLocaleString("es")+" marcados.":"";
-  $("ddbody").innerHTML=pairs.slice(0,100).map(p=>row(p[0],"keep")+row(p[1],"del")).join("");
-  $("ddlg").showModal()};
-$("ddno").onclick=()=>$("ddlg").close();
-$("ddlg").addEventListener("close",()=>{ddDel=null});
-$("ddyes").onclick=()=>{const del=ddDel;$("ddlg").close();if(!del)return;const n=del.size;db=db.filter(r=>!del.has(r));save();upd();run(q.value.trim());notice("Se eliminaron "+n.toLocaleString("es")+" registros duplicados (se conservó el más completo de cada grupo).")};
-dlg.addEventListener("close",()=>{editId=null});
-$("sv").onclick=()=>{const n=$("f_n").value.trim();if(!n){$("err").textContent="Escriba el nombre completo.";return}
-  const vals={nombre:n,alias:$("f_a").value.trim(),pais:$("f_p").value.trim(),fecha:$("f_f").value.trim(),doc:$("f_d").value.trim(),lista:$("f_l").value.trim()||"Lista interna",estado:$("f_e").value,motivo:$("f_m").value.trim()};
-  const r=editId!==null?db.find(x=>String(x.id)===String(editId)):null;
-  if(r)Object.assign(r,vals);else db.push({id:Date.now(),...vals});
-  save();upd();dlg.close();run(q.value.trim())};
-const COLS=["nombre","alias","pais","fecha","doc","lista","estado","motivo"];
-function csvParse(t,dl=","){const rows=[];let r=[],c="",inq=false;for(let i=0;i<t.length;i++){const ch=t[i];
-  if(inq){if(ch==='"'&&t[i+1]==='"'){c+='"';i++}else if(ch==='"')inq=false;else c+=ch}
-  else if(ch==='"')inq=true;else if(ch===dl){r.push(c);c=""}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;r.push(c);c="";rows.push(r);r=[]}else c+=ch}
-  if(c||r.length){r.push(c);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
-$("imp").onclick=()=>$("file").click();
-const NIL=v=>{v=(v||"").trim();return v==="-0-"?"":v};
-const flip=n=>{const i=n.indexOf(", ");return i>0?n.slice(i+2)+" "+n.slice(0,i):n};
-const rep=(lista,recs)=>{recs.forEach((r,i)=>r.id=lista+":"+(r.id||i));db=db.filter(r=>r.lista!==lista).concat(recs);return recs.length};
-const tx=(e,t)=>{const x=e.getElementsByTagName(t)[0];return x?x.textContent.trim():""};
-async function importOFAC(fs){const g={sdn:{},cons:{}};
-  for(const f of fs){const n=f.name.toLowerCase();if(n.includes("comment"))continue;const k=n.includes("cons")?"cons":"sdn";const rows=csvParse(await f.text());
-    if(n.includes("alt"))g[k].alt=rows;else if(n.includes("add"))g[k].add=rows;else g[k].main=rows}
-  let tot=0;
-  for(const k of ["sdn","cons"]){const G=g[k];if(!G.main)continue;const lista=k==="sdn"?"OFAC SDN":"OFAC no SDN";const m=new Map();
-    for(const r of G.main){if(r.length<2)continue;const ty=NIL(r[2]).toLowerCase(),rm=NIL(r[11]),nm=NIL(r[1]);
-      const dob=(rm.match(/DOB ([^;]+)/)||[])[1]||"",nat=(rm.match(/nationality ([^;]+)/i)||[])[1]||"";
-      const doc=rm.split(";").map(s=>s.trim()).filter(s=>/(passport|id no|tax id|cedula|registration|document|imo|mmsi|license)/i.test(s)).slice(0,4).join("; ");
-      m.set(r[0],{id:r[0],nombre:ty==="individual"?flip(nm):nm,alias:"",pais:nat,fecha:dob,doc,lista,estado:"Vigente",motivo:("Programa "+NIL(r[3])+(NIL(r[4])?" — "+NIL(r[4]):"")+(ty?" · "+ty:"")).slice(0,400)})}
-    (G.alt||[]).forEach(r=>{const o=m.get(r[0]);const a=flip(NIL(r[3]));if(o&&a)o.alias+=(o.alias?";":"")+a});
-    (G.add||[]).forEach(r=>{const o=m.get(r[0]);if(o&&!o.pais)o.pais=NIL(r[4])});
-    tot+=rep(lista,[...m.values()])}
-  return tot}
-function importUN(s){const d=new DOMParser().parseFromString(s,"application/xml");const out=[];
-  for(const tag of ["INDIVIDUAL","ENTITY"])for(const e of d.getElementsByTagName(tag)){
-    const nm=tag==="ENTITY"?tx(e,"FIRST_NAME"):["FIRST_NAME","SECOND_NAME","THIRD_NAME","FOURTH_NAME"].map(t=>tx(e,t)).filter(Boolean).join(" ");if(!nm)continue;
-    const al=[...e.getElementsByTagName(tag+"_ALIAS")].map(a=>tx(a,"ALIAS_NAME")).filter(Boolean).join(";");
-    const nat=tag==="ENTITY"?tx(e,"COUNTRY"):[...e.getElementsByTagName("NATIONALITY")].map(a=>tx(a,"VALUE")).filter(Boolean).join(", ");
-    const bd=e.getElementsByTagName(tag+"_DATE_OF_BIRTH")[0];const fecha=bd?(tx(bd,"DATE")||tx(bd,"YEAR")):"";
-    const doc=[...e.getElementsByTagName(tag+"_DOCUMENT")].map(a=>tx(a,"NUMBER")).filter(Boolean).join("; ");
-    out.push({id:tx(e,"DATAID"),nombre:nm,alias:al,pais:nat,fecha,doc,lista:"ONU",estado:"Vigente",motivo:(tx(e,"UN_LIST_TYPE")+" "+tx(e,"REFERENCE_NUMBER")+" · "+tx(e,"COMMENTS1")).trim().slice(0,400)})}
-  return out}
-function importEU(s){const d=new DOMParser().parseFromString(s,"application/xml");const g=(e,t)=>[...e.getElementsByTagNameNS("*",t)];const out=[];
-  for(const e of g(d,"sanctionEntity")){const ns=[...new Set(g(e,"nameAlias").map(a=>a.getAttribute("wholeName")).filter(Boolean))];if(!ns.length)continue;
-    const b=g(e,"birthdate")[0];const f=b?(b.getAttribute("birthdate")||b.getAttribute("year")||""):"";
-    out.push({id:e.getAttribute("logicalId")||"",nombre:ns[0],alias:ns.slice(1).join(";"),pais:[...new Set(g(e,"citizenship").map(a=>a.getAttribute("countryDescription")).filter(Boolean))].join(", "),fecha:f,doc:g(e,"identification").map(a=>a.getAttribute("number")).filter(Boolean).slice(0,4).join("; "),lista:"UE",estado:"Vigente",motivo:((g(e,"regulation").map(a=>a.getAttribute("programme")).filter(Boolean)[0]||"")+" · "+(g(e,"remark")[0]?.textContent||"").trim()).slice(0,400)})}
-  return out}
-function importEUcsv(t){const rows=csvParse(t,";");const h=rows[0].map(x=>x.toLowerCase().replace(/[^a-z_]/g,""));const ix=(...k)=>h.findIndex(x=>k.every(y=>x.includes(y)));
-  const I={id:ix("logicalid"),n:ix("wholename"),b:ix("birthdate"),y:ix("birthyear"),c:ix("citizen","country"),d:ix("identification","number"),p:ix("programme")};
-  const m=new Map();for(const r of rows.slice(1)){const id=r[I.id];if(!id)continue;const n=(r[I.n]||"").trim();let o=m.get(id);
-    if(!o){o={id,nombre:"",alias:"",pais:"",fecha:"",doc:"",lista:"UE",estado:"Vigente",motivo:(r[I.p]||"")};m.set(id,o)}
-    const al=o.alias?o.alias.split(";"):[];if(n){if(!o.nombre)o.nombre=n;else if(n!==o.nombre&&!al.includes(n)){al.push(n);o.alias=al.join(";")}}
-    if(!o.pais&&I.c>-1)o.pais=r[I.c]||"";if(!o.fecha)o.fecha=(I.b>-1&&r[I.b])||(I.y>-1&&r[I.y])||"";if(!o.doc&&I.d>-1)o.doc=r[I.d]||""}
-  return [...m.values()].filter(o=>o.nombre)}
-$("file").onchange=async e=>{const fs=[...e.target.files];e.target.value="";if(!fs.length)return;
-  $("home").classList.add("top");$("out").innerHTML='<div class="meta">Procesando archivos…</div>';await new Promise(r=>setTimeout(r,40));
-  const msg=[];
-  try{const ofac=[],rest=[];for(const f of fs)(/^(sdn|alt|add|sdn_comments|cons_\w+)\.csv$/i.test(f.name)?ofac:rest).push(f);
-    if(ofac.length)msg.push("OFAC: "+await importOFAC(ofac)+" registros");
-    for(const f of rest){const t=await f.text();
-      if(/<CONSOLIDATED_LIST|<INDIVIDUALS/i.test(t))msg.push("ONU: "+rep("ONU",importUN(t))+" registros");
-      else if(/sanctionEntity/.test(t))msg.push("UE: "+rep("UE",importEU(t))+" registros");
-      else if(/logicalid/i.test(t.slice(0,3000)))msg.push("UE (CSV): "+rep("UE",importEUcsv(t))+" registros");
-      else if(/sdnEntry/.test(t))msg.push(f.name+": use SDN.CSV, ALT.CSV y ADD.CSV de OFAC; el XML no está soportado.");
-      else{const rows=csvParse(t);if(rows.length<2){msg.push(f.name+": archivo vacío");continue}const hd=rows[0].map(h=>norm(h));let n=0;
-        for(const row of rows.slice(1)){const o={id:"loc:"+Date.now()+"-"+n};COLS.forEach(k=>{const i=hd.indexOf(k);o[k]=i>-1?(row[i]||"").trim():""});if(o.nombre){o.estado=o.estado||"Vigente";o.lista=o.lista||"Importada";db.push(o);n++}}
-        msg.push("CSV: "+n+" registros")}}
-    db=db.filter(r=>!/^Registro ficticio/.test(r.motivo||""));save();upd();
-    $("out").innerHTML='<div class="meta">Importación terminada. '+esc(msg.join(" · "))+'</div>';q.value="";$("clr").style.display="none"
-  }catch(err){$("out").innerHTML='<div class="empty">No se pudo leer el archivo: '+esc(err.message)+'</div>'}};
-$("tpl").onclick=()=>{$("home").classList.add("top");$("out").innerHTML='<div class="meta">Plantilla CSV para cargar otros nombres (copie y guarde como .csv):</div><textarea id="csvbox" rows="6" style="width:100%;font-family:monospace;font-size:12px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>';
-  const tb=$("csvbox");tb.value='nombre,alias,pais,fecha,doc,lista,estado,motivo\n"Nombre Apellido","Alias1;Alias2","Guatemala","1980-05-20","DPI 1234567890101","Lista interna","Vigente","Motivo o nota"';tb.select()};
-  (async () => {
-    try {
-      const archivos = ["parte_00.csv", "parte_01.csv", "parte_02.csv", "parte_03.csv", "parte_04.csv"];
-      let todos = [];
-      for (const f of archivos) {
-        const r = await fetch(f + "?v=" + Date.now());
-        if (!r.ok) throw new Error(f + " HTTP " + r.status);
-        let txt = await r.text();
-        if (txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);
-        const rows = csvParse(txt);
-        const hd = rows[0].map(h => norm(h));
-        const tieneHeader = hd.includes("nombre") || hd.includes("alias") || hd.includes("documento");
-        const datos = tieneHeader ? rows.slice(1) : rows;
-        const items = datos.map((row, idx) => {
-          const o = { id: f + "-" + idx };
-          COLS.forEach((k, cIdx) => {
-            const i = tieneHeader ? hd.indexOf(k) : cIdx;
-            o[k] = i > -1 ? (row[i] || "").trim() : "";
-          });
-          o.estado = o.estado || "Vigente";
-          return o;
-        }).filter(o => o.nombre || o.alias || o.documento);
-        todos = todos.concat(items);
-      }
-      db = todos;
-      save();
-      upd();
-    } catch (e) {
-      console.error("Error cargando CSV:", e);
-      $("note").hidden = false;
-      $("note").textContent = "Error al cargar CSV: " + e.message;
-    }
-  })();
-$("exp").onclick=()=>{const cell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const csv="\uFEFF"+[COLS.join(",")].concat(db.map(r=>COLS.map(k=>cell(r[k])).join(","))).join("\n");
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));a.download="base_datosmaestro.csv";a.click();
-  $("out").innerHTML='<div class="meta">Archivo <b>base_datosmaestro.csv</b> descargado ('+db.length.toLocaleString("es")+' registros).</div>';$("home").classList.add("top")};
+(function(){
+const E=id=>document.getElementById(id),LS="ebr_config";
+const EBR_DEFAULT={"nombre":"EBR por defecto","version":"1.0","actualizada":"","variables":[{"nombre":"Tipo de Proyecto","opciones":[{"texto":"Privado local estándar","puntaje":1},{"texto":"Comercial / Servicios generales","puntaje":2},{"texto":"Obra pública / Contratación con el Estado","puntaje":3},{"texto":"Inmobiliario / Construcción / Fideicomiso / Offshore","puntaje":4}]},{"nombre":"Tipo de Cliente","opciones":[{"texto":"Persona Individual Nacional","puntaje":1},{"texto":"Persona Jurídica Local","puntaje":2},{"texto":"Extranjero no residente / Estructura compleja","puntaje":3},{"texto":"PEP / Relacionado PEP / Coincidencia en listas","puntaje":4}]},{"nombre":"Producto","opciones":[{"texto":"Estándar / Consumo","puntaje":1},{"texto":"Crédito / Financiamiento garantizado","puntaje":2},{"texto":"Inversión / Activos de alto valor","puntaje":3},{"texto":"Manejo intensivo de efectivo / Activos virtuales","puntaje":4}]},{"nombre":"Canal de Distribución","opciones":[{"texto":"Atención presencial directa en oficina/sucursal","puntaje":1},{"texto":"Canales digitales propios con validación biométrica/KYC","puntaje":2},{"texto":"Agentes, promotores o corredores externos autorizados","puntaje":3},{"texto":"No presencial sin verificación directa / Terceros intermediarios no regulados","puntaje":4}]},{"nombre":"Tipo de Transacción","opciones":[{"texto":"Transferencia bancaria local trazable","puntaje":1},{"texto":"Cheque nominativo / Pago electrónico","puntaje":2},{"texto":"Transferencia internacional / Mixto","puntaje":3},{"texto":"Efectivo / Operaciones fraccionadas / Terceros","puntaje":4}]},{"nombre":"Ubicación Geográfica","opciones":[{"texto":"Guatemala - Área Metropolitana","puntaje":1},{"texto":"Departamentos del interior sin alerta","puntaje":2},{"texto":"Departamentos fronterizos / Alta incidencia / Países cooperantes","puntaje":3},{"texto":"Jurisdicciones de alto riesgo / Lista Gris o Negra GAFI","puntaje":4}]}],"preseleccion":{"variable":1,"puntaje":4},"niveles":[{"nombre":"BAJO","min":6,"max":10,"promMin":1.0,"promMax":1.75,"dd":"Debida Diligencia Simplificada","color":"#137333","fondo":"#e6f4ea","colorOsc":"#81c995","fondoOsc":"#1e3a2a"},{"nombre":"MEDIO BAJO","min":11,"max":15,"promMin":1.76,"promMax":2.5,"dd":"Debida Diligencia Estándar","color":"#0b57d0","fondo":"#e8f0fe","colorOsc":"#8ab4f8","fondoOsc":"#1d2f4d"},{"nombre":"MEDIO ALTO","min":16,"max":19,"promMin":2.51,"promMax":3.25,"dd":"Debida Diligencia Ampliada","color":"#b45309","fondo":"#fef3c7","colorOsc":"#fbbc04","fondoOsc":"#4a3a10"},{"nombre":"ALTO","min":20,"max":24,"promMin":3.26,"promMax":4.0,"dd":"Debida Diligencia Intensificada y escalamiento a Oficial/Comité de Cumplimiento","color":"#b3261e","fondo":"#fce8e6","colorOsc":"#f28b82","fondoOsc":"#4a2321"}]};
+function ebrRango(c){let a=0,b=0;for(const v of c.variables){const s=v.opciones.map(o=>o.puntaje);a+=Math.min(...s);b+=Math.max(...s)}return[a,b]}
+function ebrValidar(c){const e=[],hex=/^#[0-9a-f]{6}$/i;
+  if(!c||typeof c!=="object")return["La configuración no es un objeto JSON válido."];
+  if(!Array.isArray(c.variables)||!c.variables.length)return["Debe existir al menos una variable."];
+  if(c.variables.length>20)e.push("Máximo 20 variables.");
+  c.variables.forEach((v,i)=>{const n=i+1;
+    if(!v||typeof v.nombre!=="string"||!v.nombre.trim())e.push("Variable "+n+": falta el nombre.");
+    if(!v||!Array.isArray(v.opciones)||v.opciones.length<2){e.push("Variable "+n+": debe tener al menos 2 opciones.");return}
+    v.opciones.forEach((o,j)=>{if(!o||typeof o.texto!=="string"||!o.texto.trim())e.push("Variable "+n+", opción "+(j+1)+": falta el texto.");
+      if(!o||!Number.isInteger(o.puntaje)||o.puntaje<0||o.puntaje>100)e.push("Variable "+n+", opción "+(j+1)+": el puntaje debe ser un entero de 0 a 100.")})});
+  if(e.length)return e;
+  const[a,b]=ebrRango(c),n=c.variables.length;
+  if(!Array.isArray(c.niveles)||c.niveles.length<2)return e.concat("Debe haber al menos 2 niveles de riesgo.");
+  c.niveles.forEach((l,i)=>{const k="Nivel "+(i+1)+(l&&l.nombre?" ("+l.nombre+")":"");
+    if(!l||typeof l.nombre!=="string"||!l.nombre.trim())e.push(k+": falta el nombre.");
+    if(!l||!Number.isInteger(l.min)||!Number.isInteger(l.max))e.push(k+": el puntaje mínimo y el máximo deben ser enteros.");
+    else{if(l.min>l.max)e.push(k+": el mínimo no puede ser mayor que el máximo.");
+      if(i===0&&l.min!==a)e.push(k+": el primer nivel debe empezar en "+a+" (puntaje mínimo posible).");
+      if(i>0&&Number.isInteger(c.niveles[i-1].max)&&l.min!==c.niveles[i-1].max+1)e.push(k+": debe empezar en "+(c.niveles[i-1].max+1)+" (sin huecos ni solapes).");
+      if(i===c.niveles.length-1&&l.max!==b)e.push(k+": el último nivel debe terminar en "+b+" (puntaje máximo posible).")}
+    if(typeof l.promMin!=="number"||typeof l.promMax!=="number"||isNaN(l.promMin)||isNaN(l.promMax))e.push(k+": promedio mínimo y máximo deben ser números.");
+    ["color","fondo","colorOsc","fondoOsc"].forEach(f=>{if(!l||typeof l[f]!=="string"||!hex.test(l[f]))e.push(k+": el color «"+f+"» debe ser hexadecimal (#rrggbb).")})});
+  const p=c.preseleccion;
+  if(p&&p.variable!==-1){if(!Number.isInteger(p.variable)||p.variable<0||p.variable>=n)e.push("Regla preventiva: variable no válida.");
+    else if(!c.variables[p.variable].opciones.some(o=>o.puntaje===p.puntaje))e.push("Regla preventiva: el puntaje "+p.puntaje+" no existe en la variable «"+c.variables[p.variable].nombre+"».")}
+  return e}
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ax=s=>String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+const hx=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
+let cfg,dirty=false,src="";
+function cargar(){try{const t=localStorage.getItem(LS);if(t){const c=JSON.parse(t);if(!ebrValidar(c).length){src="guardada en este navegador";return clone(c)}}}catch(e){}src="valores por defecto";return clone(EBR_DEFAULT)}
+function guardar(c){try{localStorage.setItem(LS,JSON.stringify(c));return true}catch(e){return false}}
+function pintarVars(){E("ec_vars").innerHTML=cfg.variables.map((v,i)=>`<div class="ec_var" data-i="${i}"><div class="ec_vh"><input data-k="vn" value="${ax(v.nombre)}" aria-label="Nombre de la variable ${i+1}"><button class="ecb ec_ico" data-act="up" title="Subir" ${i?"":"disabled"}>↑</button><button class="ecb ec_ico" data-act="dn" title="Bajar" ${i<cfg.variables.length-1?"":"disabled"}>↓</button><button class="ecb dng" data-act="delvar">Eliminar variable</button></div>${v.opciones.map((o,j)=>`<div class="ec_opt" data-j="${j}"><input class="ec_pt" type="number" step="1" min="0" max="100" data-k="pt" value="${ax(o.puntaje)}" aria-label="Puntaje de la opción ${j+1}"><input class="ec_tx" data-k="tx" value="${ax(o.texto)}" aria-label="Texto de la opción ${j+1}"><button class="ecb ec_ico" data-act="delopt" title="Quitar opción">✕</button></div>`).join("")}<button class="ecb" data-act="addopt">+ Agregar opción</button></div>`).join("")}
+function pintarPre(){const p=cfg.preseleccion||{variable:-1};const sv=E("ec_pre_v"),sp=E("ec_pre_p");
+  sv.innerHTML='<option value="-1">Ninguna (no preseleccionar)</option>'+cfg.variables.map((v,i)=>`<option value="${i}">${hx(v.nombre||"Variable "+(i+1))}</option>`).join("");
+  sv.value=String(p.variable<cfg.variables.length?p.variable:-1);pintarPreP()}
+function pintarPreP(){const i=+E("ec_pre_v").value,sp=E("ec_pre_p");
+  if(i<0){sp.innerHTML='<option value="">—</option>';sp.disabled=true;cfg.preseleccion={variable:-1,puntaje:0};return}
+  sp.disabled=false;const pts=[...new Set(cfg.variables[i].opciones.map(o=>o.puntaje))];sp.innerHTML=pts.map(x=>`<option value="${x}">${x}</option>`).join("");
+  const cur=cfg.preseleccion&&cfg.preseleccion.variable===i?cfg.preseleccion.puntaje:pts[pts.length-1];sp.value=String(pts.includes(cur)?cur:pts[pts.length-1]);cfg.preseleccion={variable:i,puntaje:+sp.value}}
+function pintarNiveles(){E("ec_lvls").innerHTML=cfg.niveles.map((l,i)=>`<div class="ec_lv" data-i="${i}"><div><span class="ec_bd" id="ec_bl${i}"></span><span class="ec_bd" id="ec_bo${i}"></span></div>
+ <div class="ec_grid"><label>Nombre<input data-k="nombre" value="${ax(l.nombre)}"></label><label>Puntaje mín.<input type="number" step="1" data-k="min" value="${ax(l.min)}"></label><label>Puntaje máx.<input type="number" step="1" data-k="max" value="${ax(l.max)}"></label><label>Promedio mín.<input type="number" step="0.01" data-k="promMin" value="${ax(l.promMin)}"></label><label>Promedio máx.<input type="number" step="0.01" data-k="promMax" value="${ax(l.promMax)}"></label></div>
+ <label>Descripción / Debida Diligencia asociada<textarea rows="2" data-k="dd">${hx(l.dd)}</textarea></label>
+ <div class="ec_cols"><label>Texto (claro)<input type="color" data-k="color" value="${ax(l.color)}"></label><label>Fondo (claro)<input type="color" data-k="fondo" value="${ax(l.fondo)}"></label><label>Texto (oscuro)<input type="color" data-k="colorOsc" value="${ax(l.colorOsc)}"></label><label>Fondo (oscuro)<input type="color" data-k="fondoOsc" value="${ax(l.fondoOsc)}"></label></div></div>`).join("")}
+function meta(){E("ec_nombre").value=cfg.nombre||"";E("ec_version").value=cfg.version||""}
+function pintarTodo(){meta();pintarVars();pintarPre();pintarNiveles();refrescar()}
+function refrescar(){const ok=cfg.variables.every(v=>v.opciones.length);let a=0,b=0;
+  if(ok&&cfg.variables.length){[a,b]=ebrRango(cfg)}
+  E("ec_rango").textContent="Variables: "+cfg.variables.length+" · Puntaje total posible: "+a+" a "+b+" · Los rangos deben cubrir ese intervalo sin huecos ni solapes.";
+  cfg.niveles.forEach((l,i)=>{const bl=E("ec_bl"+i),bo=E("ec_bo"+i);if(!bl)return;bl.textContent=(l.nombre||"—")+" · claro";bl.style.cssText="background:"+l.fondo+";color:"+l.color;bo.textContent=(l.nombre||"—")+" · oscuro";bo.style.cssText="background:"+l.fondoOsc+";color:"+l.colorOsc});
+  const er=ebrValidar(cfg);E("ec_errs").innerHTML=er.length?"<b>Corrija antes de guardar:</b><ul>"+er.map(x=>"<li>"+hx(x)+"</li>").join("")+"</ul>":"";
+  E("ec_save").disabled=er.length>0;
+  E("ec_status").textContent=(er.length?"Configuración con errores. ":dirty?"Cambios sin guardar. ":"Configuración sin cambios pendientes. ")+"Origen de lo cargado: "+src+".";}
+function marcar(){dirty=true;refrescar()}
+E("ec_vars").addEventListener("input",e=>{const t=e.target,vi=t.closest(".ec_var");if(!vi)return;const v=cfg.variables[+vi.dataset.i],oj=t.closest(".ec_opt");
+  if(t.dataset.k==="vn"){v.nombre=t.value;pintarPre()}
+  else if(oj){const o=v.opciones[+oj.dataset.j];if(t.dataset.k==="pt"){o.puntaje=t.value===""?NaN:Math.trunc(+t.value)}else o.texto=t.value;if(t.dataset.k==="pt")pintarPre()}
+  marcar()});
+E("ec_vars").addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const vi=b.closest(".ec_var"),i=+vi.dataset.i,v=cfg.variables[i],a=b.dataset.act;
+  if(a==="up"&&i>0){[cfg.variables[i-1],cfg.variables[i]]=[v,cfg.variables[i-1]];if(cfg.preseleccion.variable===i)cfg.preseleccion.variable=i-1;else if(cfg.preseleccion.variable===i-1)cfg.preseleccion.variable=i}
+  else if(a==="dn"&&i<cfg.variables.length-1){[cfg.variables[i+1],cfg.variables[i]]=[v,cfg.variables[i+1]];if(cfg.preseleccion.variable===i)cfg.preseleccion.variable=i+1;else if(cfg.preseleccion.variable===i+1)cfg.preseleccion.variable=i}
+  else if(a==="delvar"){if(cfg.variables.length<=1)return;cfg.variables.splice(i,1);if(cfg.preseleccion.variable===i)cfg.preseleccion={variable:-1,puntaje:0};else if(cfg.preseleccion.variable>i)cfg.preseleccion.variable--}
+  else if(a==="addopt"){const mx=Math.max(0,...v.opciones.map(o=>o.puntaje).filter(Number.isFinite));v.opciones.push({texto:"",puntaje:Math.min(100,mx+1)})}
+  else if(a==="delopt"){const j=+b.closest(".ec_opt").dataset.j;if(v.opciones.length<=2)return;v.opciones.splice(j,1)}
+  else return;
+  dirty=true;pintarVars();pintarPre();refrescar()});
+E("ec_addvar").onclick=()=>{cfg.variables.push({nombre:"Nueva variable",opciones:[{texto:"Opción 1",puntaje:1},{texto:"Opción 2",puntaje:2}]});dirty=true;pintarVars();pintarPre();refrescar()};
+E("ec_pre_v").onchange=()=>{cfg.preseleccion={variable:+E("ec_pre_v").value,puntaje:0};pintarPreP();marcar()};
+E("ec_pre_p").onchange=()=>{cfg.preseleccion.puntaje=+E("ec_pre_p").value;marcar()};
+E("ec_lvls").addEventListener("input",e=>{const t=e.target,li=t.closest(".ec_lv");if(!li||!t.dataset.k)return;const l=cfg.niveles[+li.dataset.i],k=t.dataset.k;
+  if(k==="min"||k==="max")l[k]=t.value===""?NaN:Math.trunc(+t.value);else if(k==="promMin"||k==="promMax")l[k]=t.value===""?NaN:+t.value;else l[k]=t.value;marcar()});
+E("ec_nombre").oninput=e=>{cfg.nombre=e.target.value;marcar()};
+E("ec_version").oninput=e=>{cfg.version=e.target.value;marcar()};
+E("ec_auto").onclick=()=>{const n=cfg.variables.length;cfg.niveles.forEach(l=>{if(Number.isFinite(l.min)&&Number.isFinite(l.max)){l.promMin=+(l.min/n).toFixed(2);l.promMax=+(l.max/n).toFixed(2)}});dirty=true;pintarNiveles();refrescar()};
+E("ec_save").onclick=()=>{const er=ebrValidar(cfg);if(er.length){refrescar();return}
+  cfg.actualizada=new Date().toISOString();
+  if(guardar(cfg)){dirty=false;src="guardada en este navegador";refrescar();E("ec_status").textContent="Configuración EBR guardada en este navegador (clave «ebr_config»). Para que la usen todos los analistas, exporte el JSON y publique ebr_config.json junto a index.html."}
+  else E("ec_status").textContent="No se pudo guardar en localStorage (almacenamiento bloqueado). Use Exportar para respaldar el JSON."};
+/* Exportar / Importar */
+const dj=E("ebrjson");
+E("ec_io").onclick=()=>{E("ec_json").value=JSON.stringify(cfg,null,2);E("ec_jmsg").textContent="";dj.showModal()};
+E("ec_jx").onclick=()=>dj.close();
+E("ec_cp").onclick=()=>{const t=E("ec_json");t.select();try{navigator.clipboard.writeText(t.value).then(()=>{E("ec_jmsg").textContent="Copiado."},()=>{document.execCommand("copy");E("ec_jmsg").textContent="Copiado."})}catch(e){document.execCommand("copy");E("ec_jmsg").textContent="Copiado."}};
+E("ec_dl").onclick=()=>{try{const b=new Blob([E("ec_json").value],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="ebr_config.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}catch(e){E("ec_jmsg").textContent="La descarga no está disponible aquí; use «Copiar»."}};
+function cargarTexto(t){let c;try{c=JSON.parse(t)}catch(e){E("ec_jmsg").textContent="El texto no es un JSON válido.";return}
+  const er=ebrValidar(c);if(er.length){E("ec_jmsg").innerHTML="<b>No se cargó. Errores:</b><ul>"+er.slice(0,6).map(x=>"<li>"+hx(x)+"</li>").join("")+"</ul>";return}
+  cfg=clone(c);if(!cfg.preseleccion)cfg.preseleccion={variable:-1,puntaje:0};dirty=true;src="importada (sin guardar)";pintarTodo();dj.close()}
+E("ec_ld").onclick=()=>cargarTexto(E("ec_json").value);
+E("ec_fp").onclick=()=>E("ec_file").click();
+E("ec_file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)cargarTexto(await f.text())};
+/* Restaurar */
+E("ec_reset").onclick=()=>E("ebrreset").showModal();
+E("ec_rx").onclick=()=>E("ebrreset").close();
+E("ec_ry").onclick=()=>{cfg=clone(EBR_DEFAULT);cfg.actualizada=new Date().toISOString();const ok=guardar(cfg);dirty=false;src=ok?"valores por defecto (guardados)":"valores por defecto";pintarTodo();E("ebrreset").close()};
+/* Pestaña */
+const main=document.querySelector("main")||document.body,sec=E("ebrcfg"),foot=document.querySelector(".foot");
+main.insertBefore(sec,foot&&foot.parentNode===main?foot:null);
+const tab=document.createElement("button");tab.type="button";tab.className=(foot&&foot.querySelector("button")?foot.querySelector("button").className:"ecb");tab.id="ec_tab";tab.textContent="Configuración EBR";
+(foot||main).insertBefore(tab,foot&&foot.querySelector("p")?foot.querySelector("p"):null);
+function abrir(){cfg=cargar();if(!cfg.preseleccion)cfg.preseleccion={variable:-1,puntaje:0};dirty=false;document.body.classList.add("ec-open");sec.hidden=false;pintarTodo();sec.scrollIntoView&&window.scrollTo({top:0})}
+tab.onclick=abrir;
+E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=true;window.scrollTo({top:0})};
+})();
 </script>
-</body>
-</html>
+<!-- ============ FIN: Configuración EBR ============ -->
