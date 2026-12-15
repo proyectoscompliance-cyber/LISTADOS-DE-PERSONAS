@@ -490,9 +490,23 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
   const SB_URL = "https://" + PROJ_ID + ".supabase.co";
   const SB_KEY = "sb_publishable_hxskrMoIYzKbIUGaiGxM2Q_XrSu5QJS";
   let sb = null;
-  let prevIds = new Set();
+  let snapshot = new Map();
 
-  // Pantalla de inicio de sesión
+  function toast(msg, ok = true) {
+    let t = document.getElementById("sb-toast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "sb-toast";
+      t.style.cssText = "position:fixed;bottom:18px;right:18px;padding:10px 16px;border-radius:8px;color:#fff;font:500 13px system-ui,sans-serif;z-index:99999;box-shadow:0 8px 20px rgba(0,0,0,.25);transition:opacity .3s;";
+      document.body.appendChild(t);
+    }
+    t.style.background = ok ? "#059669" : "#dc2626";
+    t.textContent = msg;
+    t.style.opacity = "1";
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => { t.style.opacity = "0"; }, 3500);
+  }
+
   const gate = document.createElement("div");
   gate.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.92);z-index:99999;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;";
   gate.innerHTML = `
@@ -506,7 +520,6 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
     </div>`;
   document.body.appendChild(gate);
 
-  // Cargar librería de Supabase y arrancar
   const s = document.createElement("script");
   s.src = "https://" + "cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
   s.onload = async () => {
@@ -533,14 +546,26 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
   };
   document.head.appendChild(s);
 
+  function tomarFoto(lista) {
+    const m = new Map();
+    lista.forEach(r => {
+      if (!r.id) r.id = crypto.randomUUID();
+      m.set(String(r.id), JSON.stringify({
+        nombre: r.nombre || "", alias: r.alias || "", pais: r.pais || "",
+        fecha: r.fecha || "", doc: r.doc || "", lista: r.lista || "",
+        estado: r.estado || "Vigente", motivo: r.motivo || ""
+      }));
+    });
+    return m;
+  }
+
   async function cargarTodoDesdeNube() {
-    // 1. Cargar configuración EBR vigente
+    toast("Sincronizando base desde la nube...");
     const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
     if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
       origSetItem("ebr_config", JSON.stringify(cfgRow.config));
     }
 
-    // 2. Descargar todos los registros en bloques de 1,000
     let todos = [];
     let desde = 0;
     const paso = 1000;
@@ -554,51 +579,58 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
     if (todos.length > 0 && typeof db !== "undefined") {
       db.length = 0;
       todos.forEach(r => db.push(r));
-      prevIds = new Set(db.map(r => String(r.id)));
+      snapshot = tomarFoto(db);
       if (typeof prep === "function") prep();
       if (typeof upd === "function") upd();
       if (typeof run === "function") {
         const qEl = document.getElementById("q");
         run(qEl ? qEl.value.trim() : "");
       }
+      toast("Base sincronizada: " + todos.length.toLocaleString() + " registros");
     }
   }
 
-  // Interceptar save() de admin.html para subir altas, ediciones y bajas a Supabase
   const origSave = window.save;
   window.save = async function() {
     if (typeof origSave === "function") origSave.apply(this, arguments);
     if (!sb || typeof db === "undefined") return;
 
-    const currentIds = new Set(db.map(r => String(r.id)));
-    const eliminados = [...prevIds].filter(id => !currentIds.has(id));
-    if (eliminados.length > 0) {
-      await sb.from("personas").delete().in("id", eliminados);
-    }
+    const nuevaFoto = tomarFoto(db);
+    const eliminados = [...snapshot.keys()].filter(id => !nuevaFoto.has(id));
+    const modificados = [];
 
-    const filas = db.map(r => {
-      if (!r.id) r.id = crypto.randomUUID();
-      return {
-        id: String(r.id),
-        nombre: r.nombre || "",
-        alias: r.alias || "",
-        pais: r.pais || "",
-        fecha: r.fecha || "",
-        doc: r.doc || "",
-        lista: r.lista || "",
-        estado: r.estado || "Vigente",
-        motivo: r.motivo || ""
-      };
+    db.forEach(r => {
+      const id = String(r.id);
+      const firma = nuevaFoto.get(id);
+      if (snapshot.get(id) !== firma) {
+        modificados.push({
+          id, nombre: r.nombre || "", alias: r.alias || "", pais: r.pais || "",
+          fecha: r.fecha || "", doc: r.doc || "", lista: r.lista || "",
+          estado: r.estado || "Vigente", motivo: r.motivo || ""
+        });
+      }
     });
 
-    // Sincronizar cambios recientes (últimos agregados/editados)
-    for (let i = 0; i < filas.length; i += 1000) {
-      await sb.from("personas").upsert(filas.slice(i, i + 1000));
+    if (eliminados.length > 0) {
+      for (let i = 0; i < eliminados.length; i += 500) {
+        const { error } = await sb.from("personas").delete().in("id", eliminados.slice(i, i + 500));
+        if (error) { toast("Error al eliminar en nube: " + error.message, false); return; }
+      }
     }
-    prevIds = new Set(db.map(r => String(r.id)));
+
+    if (modificados.length > 0) {
+      for (let i = 0; i < modificados.length; i += 500) {
+        const { error } = await sb.from("personas").upsert(modificados.slice(i, i + 500));
+        if (error) { toast("Error al guardar en nube: " + error.message, false); return; }
+      }
+    }
+
+    snapshot = nuevaFoto;
+    if (eliminados.length > 0 || modificados.length > 0) {
+      toast("Guardado en línea (" + modificados.length + " act. / " + eliminados.length + " elim.)");
+    }
   };
 
-  // Interceptar guardado de Configuración EBR para subirlo a Supabase al instante
   const origSetItem = localStorage.setItem.bind(localStorage);
   localStorage.setItem = function(key, val) {
     origSetItem(key, val);
@@ -607,7 +639,8 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
         const parsed = JSON.parse(val);
         sb.from("ebr_config").upsert({ id: 1, config: parsed, actualizada: new Date().toISOString() })
           .then(({ error }) => {
-            if (error) alert("Error al guardar EBR en la nube: " + error.message);
+            if (error) toast("Error al guardar EBR: " + error.message, false);
+            else toast("Configuración EBR publicada en línea");
           });
       } catch(e) {}
     }
