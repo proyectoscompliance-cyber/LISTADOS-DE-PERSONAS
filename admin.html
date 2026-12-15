@@ -486,7 +486,8 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
 <!-- ============ CONECTOR TIEMPO REAL SUPABASE (ADMIN) ============ -->
 <script>
 (function(){
-  const SB_URL = "https://supabase.co";
+  const PROJ_ID = "eoqjsbakvhhtfamqjjbi";
+  const SB_URL = "https://" + PROJ_ID + ".supabase.co";
   const SB_KEY = "sb_publishable_hxskrMoIYzKbIUGaiGxM2Q_XrSu5QJS";
   let sb = null;
   let prevIds = new Set();
