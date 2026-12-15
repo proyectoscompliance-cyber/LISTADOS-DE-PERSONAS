@@ -323,8 +323,11 @@ window.addEventListener("afterprint",()=>{$("ficha").innerHTML=""});
       if (r.data) todos = todos.concat(r.data);
     }
   }
-  if (excluidos.size > 0) todos = todos.filter(r => r.user_id !== null || !excluidos.has(claveUnica(r)));
-
+  if (excluidos.size > 0) {
+  const normKey = r => [r.nombre, r.doc, r.lista].map(v => String(v || "").trim().replace(/\s+/g, " ").toUpperCase()).join("|");
+  const exclNorm = new Set([...excluidos].map(k => k.replace(/\s+/g, " ").trim().toUpperCase()));
+  todos = todos.filter(r => r.user_id !== null || !exclNorm.has(normKey(r)));
+}
 
   // 3. Cargar en db e indexar en NIDX exactamente como el buscador original
   db = todos.map((r, i) => ({
