@@ -303,5 +303,48 @@ window.addEventListener("afterprint",()=>{$("ficha").innerHTML=""});
   q.disabled=false;q.placeholder="Buscar por nombre, alias o documento";q.focus();
 }catch(e){$("count").textContent="No se pudieron cargar los archivos parte_00.csv a parte_04.csv ("+e.message+"). Publique el sitio en GitHub Pages o abra la carpeta con un servidor local; no funciona con doble clic.";q.placeholder="Base de datos no disponible"}})();
 </script>
+<!-- ============ CONECTOR TIEMPO REAL SUPABASE (INDEX) ============ -->
+<script>
+(function(){
+  const SB_URL = "https://supabase.co";
+  const SB_KEY = "sb_publishable_hxskrMoIYzKbIUGaiGxM2Q_XrSu5QJS";
+
+  const s = document.createElement("script");
+  s.src = "https://" + "cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  s.onload = async () => {
+    const sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+    // 1. Obtener Configuración EBR vigente desde la nube
+    const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
+    if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
+      localStorage.setItem("ebr_config", JSON.stringify(cfgRow.config));
+    }
+
+    // 2. Obtener registros actualizados desde la nube
+    let todos = [];
+    let desde = 0;
+    const paso = 1000;
+    while (true) {
+      const { data, error } = await sb.from("personas").select("*").range(desde, desde + paso - 1);
+      if (error || !data || data.length === 0) break;
+      todos = todos.concat(data);
+      if (data.length < paso) break;
+      desde += paso;
+    }
+    if (todos.length > 0 && typeof db !== "undefined") {
+      db.length = 0;
+      todos.forEach(r => db.push(r));
+      if (typeof prep === "function") prep();
+      if (typeof upd === "function") upd();
+      if (typeof run === "function") {
+        const qEl = document.getElementById("q");
+        run(qEl ? qEl.value.trim() : "");
+      }
+    }
+  };
+  document.head.appendChild(s);
+})();
+</script>
+<!-- ============ FIN CONECTOR TIEMPO REAL SUPABASE (INDEX) ============ -->
 </body>
 </html>
