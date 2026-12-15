@@ -489,9 +489,11 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
   const PROJ_ID = "eoqjsbakvhhtfamqjjbl";
   const SB_URL = "https://" + PROJ_ID + ".supabase.co";
   const SB_KEY = "sb_publishable_hxskrMoIYzKbIUGaiGxM2Q_XrSu5QJS";
-  let sb = null;
+  const SUPER_ADMIN = "jazangarcia@gmail.com";
+  let sb = null, currentUser = null, isSuperAdmin = false, listoNube = false;
   let snapshot = new Map();
-  let listoNube = false;
+
+  const claveUnica = r => [r.nombre, r.doc, r.lista].map(v => String(v || "").trim().toUpperCase()).join("|");
 
   function toast(msg, ok = true) {
     let t = document.getElementById("sb-toast");
@@ -510,16 +512,25 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
 
   const gate = document.createElement("div");
   gate.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.92);z-index:99999;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;";
-  gate.innerHTML = `
-    <div style="background:#fff;padding:28px;border-radius:12px;width:90%;max-width:360px;box-shadow:0 20px 40px rgba(0,0,0,.35);">
-      <h3 style="margin:0 0 6px;color:#0f172a;font-size:18px;">Acceso Administrador</h3>
-      <p style="margin:0 0 16px;color:#64748b;font-size:13px;">Inicie sesión para sincronizar registros y EBR en tiempo real.</p>
-      <input id="sb-em" type="email" placeholder="Correo electrónico" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
-      <input id="sb-pw" type="password" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
-      <div id="sb-er" style="color:#dc2626;font-size:12px;margin-bottom:10px;display:none;"></div>
-      <button id="sb-go" style="width:100%;padding:10px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;">Entrar al panel</button>
-    </div>`;
+  gate.innerHTML = `<div style="background:#fff;padding:28px;border-radius:12px;width:90%;max-width:360px;box-shadow:0 20px 40px rgba(0,0,0,.35);">
+    <h3 style="margin:0 0 6px;color:#0f172a;font-size:18px;">Acceso Administrador</h3>
+    <p style="margin:0 0 16px;color:#64748b;font-size:13px;">Inicie sesión para sincronizar su perfil en tiempo real.</p>
+    <input id="sb-em" type="email" placeholder="Correo electrónico" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
+    <input id="sb-pw" type="password" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
+    <div id="sb-er" style="color:#dc2626;font-size:12px;margin-bottom:10px;display:none;"></div>
+    <button id="sb-go" style="width:100%;padding:10px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;">Entrar al panel</button>
+  </div>`;
   document.body.appendChild(gate);
+
+  function mostrarBotonSalir() {
+    if (document.getElementById("sb-logout")) return;
+    const btnOut = document.createElement("button");
+    btnOut.id = "sb-logout";
+    btnOut.textContent = "Cerrar sesión (" + (currentUser?.email || "") + ")";
+    btnOut.style.cssText = "position:fixed;top:14px;right:16px;padding:7px 14px;background:#ef4444;color:#fff;border:none;border-radius:8px;font:600 12px system-ui,sans-serif;cursor:pointer;z-index:9998;box-shadow:0 2px 8px rgba(0,0,0,.15);";
+    btnOut.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    document.body.appendChild(btnOut);
+  }
 
   const s = document.createElement("script");
   s.src = "https://" + "cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
@@ -527,7 +538,10 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
     sb = window.supabase.createClient(SB_URL, SB_KEY);
     const { data: { session } } = await sb.auth.getSession();
     if (session) {
+      currentUser = session.user;
+      isSuperAdmin = (currentUser.email || "").toLowerCase() === SUPER_ADMIN;
       gate.style.display = "none";
+      mostrarBotonSalir();
       await cargarTodoDesdeNube();
     }
     document.getElementById("sb-go").onclick = async () => {
@@ -535,27 +549,16 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
       const password = document.getElementById("sb-pw").value;
       const er = document.getElementById("sb-er");
       er.style.display = "none";
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) {
-        er.textContent = "Error: " + error.message;
-        er.style.display = "block";
-      } else {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { er.textContent = "Error: " + error.message; er.style.display = "block"; }
+      else {
+        currentUser = data.user;
+        isSuperAdmin = (currentUser.email || "").toLowerCase() === SUPER_ADMIN;
         gate.style.display = "none";
+        mostrarBotonSalir();
         await cargarTodoDesdeNube();
       }
     };
-    // Botón flotante para cerrar sesión
-    if (!document.getElementById("sb-logout")) {
-      const btnOut = document.createElement("button");
-      btnOut.id = "sb-logout";
-      btnOut.textContent = "Cerrar sesión";
-      btnOut.style.cssText = "position:fixed;top:14px;right:16px;padding:7px 14px;background:#ef4444;color:#fff;border:none;border-radius:8px;font:600 12px system-ui,sans-serif;cursor:pointer;z-index:9998;box-shadow:0 2px 8px rgba(0,0,0,.15);";
-      btnOut.onclick = async () => {
-        await sb.auth.signOut();
-        location.reload();
-      };
-      document.body.appendChild(btnOut);
-    }
   };
   document.head.appendChild(s);
 
@@ -563,38 +566,35 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
     const m = new Map();
     lista.forEach(r => {
       if (!r.id) r.id = crypto.randomUUID();
-      m.set(String(r.id), JSON.stringify({
-        nombre: r.nombre || "", alias: r.alias || "", pais: r.pais || "",
-        fecha: r.fecha || "", doc: r.doc || "", lista: r.lista || "",
-        estado: r.estado || "Vigente", motivo: r.motivo || ""
-      }));
+      m.set(String(r.id), {
+        user_id: r.user_id || null,
+        clave: claveUnica(r),
+        firma: JSON.stringify({ nombre: r.nombre || "", alias: r.alias || "", pais: r.pais || "", fecha: r.fecha || "", doc: r.doc || "", lista: r.lista || "", estado: r.estado || "Vigente", motivo: r.motivo || "" })
+      });
     });
     return m;
   }
 
-    async function cargarTodoDesdeNube() {
-    toast("Sincronizando base desde la nube...");
-    const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
-    if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
-      origSetItem("ebr_config", JSON.stringify(cfgRow.config));
+  async function cargarTodoDesdeNube() {
+    toast("Sincronizando perfil desde la nube...");
+    const { data: cfgRows } = await sb.from("ebr_config").select("*");
+    const cfgPropia = cfgRows?.find(c => c.user_id === currentUser.id) || cfgRows?.find(c => c.user_id === null);
+    if (cfgPropia?.config && Object.keys(cfgPropia.config).length > 0) origSetItem("ebr_config", JSON.stringify(cfgPropia.config));
+
+    const excluidos = new Set();
+    if (!isSuperAdmin) {
+      const { data: exRows } = await sb.from("exclusiones_usuario").select("clave_registro").eq("user_id", currentUser.id);
+      (exRows || []).forEach(e => excluidos.add(e.clave_registro));
     }
 
     const { count, error: errCnt } = await sb.from("personas").select("*", { count: "exact", head: true });
-    if (errCnt || typeof count !== "number") {
-      toast("Error al consultar conteo en nube", false);
-      return;
-    }
+    if (errCnt || typeof count !== "number") { toast("Error al consultar base en nube", false); return; }
 
-    const paso = 1000;
-    const totalPaginas = Math.ceil(count / paso);
+    const paso = 1000, totalPaginas = Math.ceil(count / paso);
     let todos = [];
-
-    // Descargar en lotes de 5 páginas en paralelo (tarda ~2 segundos)
     for (let p = 0; p < totalPaginas; p += 5) {
       const promesas = [];
-      for (let j = p; j < Math.min(p + 5, totalPaginas); j++) {
-        promesas.push(sb.from("personas").select("*").range(j * paso, (j + 1) * paso - 1));
-      }
+      for (let j = p; j < Math.min(p + 5, totalPaginas); j++) promesas.push(sb.from("personas").select("*").range(j * paso, (j + 1) * paso - 1));
       const resultados = await Promise.all(promesas);
       for (const res of resultados) {
         if (res.error) { toast("Error descargando lote: " + res.error.message, false); return; }
@@ -602,19 +602,17 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
       }
     }
 
-    if (todos.length > 0 && typeof db !== "undefined") {
+    const filtrados = excluidos.size > 0 ? todos.filter(r => r.user_id !== null || !excluidos.has(claveUnica(r))) : todos;
+    if (typeof db !== "undefined") {
       db.length = 0;
-      todos.forEach(r => db.push(r));
+      filtrados.forEach(r => db.push(r));
       snapshot = tomarFoto(db);
       listoNube = true;
       if (typeof origSave === "function") origSave();
       if (typeof prep === "function") prep();
       if (typeof upd === "function") upd();
-      if (typeof run === "function") {
-        const qEl = document.getElementById("q");
-        run(qEl ? qEl.value.trim() : "");
-      }
-      toast("Base sincronizada: " + todos.length.toLocaleString() + " registros");
+      if (typeof run === "function") { const qEl = document.getElementById("q"); run(qEl ? qEl.value.trim() : ""); }
+      toast("Perfil sincronizado: " + filtrados.length.toLocaleString() + " registros");
     }
   }
 
@@ -624,52 +622,53 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
     if (!sb || !listoNube || typeof db === "undefined") return;
 
     const nuevaFoto = tomarFoto(db);
-    const eliminados = [...snapshot.keys()].filter(id => !nuevaFoto.has(id));
-    const modificados = [];
+    const idsEliminados = [...snapshot.keys()].filter(id => !nuevaFoto.has(id));
+    const borrarFisico = [], ocultarMaestros = [], modificados = [];
+
+    idsEliminados.forEach(id => {
+      const info = snapshot.get(id);
+      if (isSuperAdmin || info.user_id === currentUser.id) borrarFisico.push(id);
+      else ocultarMaestros.push({ user_id: currentUser.id, clave_registro: info.clave });
+    });
 
     db.forEach(r => {
-      const id = String(r.id);
-      const firma = nuevaFoto.get(id);
-      if (snapshot.get(id) !== firma) {
-        modificados.push({
-          id, nombre: r.nombre || "", alias: r.alias || "", pais: r.pais || "",
-          fecha: r.fecha || "", doc: r.doc || "", lista: r.lista || "",
-          estado: r.estado || "Vigente", motivo: r.motivo || ""
-        });
+      const id = String(r.id), actual = nuevaFoto.get(id), previo = snapshot.get(id);
+      if (!previo || previo.firma !== actual.firma) {
+        if (!isSuperAdmin && previo && previo.user_id === null) {
+          ocultarMaestros.push({ user_id: currentUser.id, clave_registro: previo.clave });
+          r.id = crypto.randomUUID();
+        }
+        r.user_id = isSuperAdmin ? null : currentUser.id;
+        modificados.push({ id: String(r.id), user_id: r.user_id, nombre: r.nombre || "", alias: r.alias || "", pais: r.pais || "", fecha: r.fecha || "", doc: r.doc || "", lista: r.lista || "", estado: r.estado || "Vigente", motivo: r.motivo || "" });
       }
     });
 
-    if (eliminados.length > 0) {
-      for (let i = 0; i < eliminados.length; i += 500) {
-        const { error } = await sb.from("personas").delete().in("id", eliminados.slice(i, i + 500));
-        if (error) { toast("Error al eliminar en nube: " + error.message, false); return; }
-      }
+    for (let i = 0; i < borrarFisico.length; i += 500) {
+      const { error } = await sb.from("personas").delete().in("id", borrarFisico.slice(i, i + 500));
+      if (error) { toast("Error al eliminar: " + error.message, false); return; }
+    }
+    for (let i = 0; i < ocultarMaestros.length; i += 500) {
+      const { error } = await sb.from("exclusiones_usuario").upsert(ocultarMaestros.slice(i, i + 500));
+      if (error) { toast("Error al ocultar: " + error.message, false); return; }
+    }
+    for (let i = 0; i < modificados.length; i += 500) {
+      const { error } = await sb.from("personas").upsert(modificados.slice(i, i + 500));
+      if (error) { toast("Error al guardar: " + error.message, false); return; }
     }
 
-    if (modificados.length > 0) {
-      for (let i = 0; i < modificados.length; i += 500) {
-        const { error } = await sb.from("personas").upsert(modificados.slice(i, i + 500));
-        if (error) { toast("Error al guardar en nube: " + error.message, false); return; }
-      }
-    }
-
-    snapshot = nuevaFoto;
-    if (eliminados.length > 0 || modificados.length > 0) {
-      toast("Guardado en línea (" + modificados.length + " act. / " + eliminados.length + " elim.)");
-    }
+    snapshot = tomarFoto(db);
+    if (borrarFisico.length > 0 || ocultarMaestros.length > 0 || modificados.length > 0) toast("Perfil actualizado en línea");
   };
 
   const origSetItem = localStorage.setItem.bind(localStorage);
   localStorage.setItem = function(key, val) {
     origSetItem(key, val);
-    if (key === "ebr_config" && sb) {
+    if (key === "ebr_config" && sb && currentUser) {
       try {
-        const parsed = JSON.parse(val);
-        sb.from("ebr_config").upsert({ id: 1, config: parsed, actualizada: new Date().toISOString() })
-          .then(({ error }) => {
-            if (error) toast("Error al guardar EBR: " + error.message, false);
-            else toast("Configuración EBR publicada en línea");
-          });
+        const parsed = JSON.parse(val), ownerId = isSuperAdmin ? null : currentUser.id;
+        const qDel = ownerId ? sb.from("ebr_config").delete().eq("user_id", ownerId) : sb.from("ebr_config").delete().is("user_id", null);
+        qDel.then(() => sb.from("ebr_config").insert({ user_id: ownerId, config: parsed, actualizada: new Date().toISOString() })
+          .then(({ error }) => toast(error ? "Error EBR: " + error.message : "EBR guardado en su perfil", !error)));
       } catch(e) {}
     }
   };

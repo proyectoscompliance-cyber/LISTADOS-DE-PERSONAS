@@ -289,33 +289,42 @@ window.addEventListener("afterprint",()=>{$("ficha").innerHTML=""});
     document.head.appendChild(s);
   });
 
-  const sb = window.supabase.createClient(SB_URL, SB_KEY);
+    const sb = window.supabase.createClient(SB_URL, SB_KEY);
+  const { data: { session } } = await sb.auth.getSession();
+  const uid = session?.user?.id || null;
+  const esSuper = (session?.user?.email || "").toLowerCase() === "jazangarcia@gmail.com";
+  const claveUnica = r => [r.nombre, r.doc, r.lista].map(v => String(v || "").trim().toUpperCase()).join("|");
 
-  // 1. Cargar Configuración EBR vigente desde Supabase
-  const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
-  if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
-    localStorage.setItem("ebr_config", JSON.stringify(cfgRow.config));
+  // 1. Cargar Configuración EBR del perfil activo (o la global)
+  const { data: cfgRows } = await sb.from("ebr_config").select("*");
+  const cfgActiva = (uid && cfgRows?.find(c => c.user_id === uid)) || cfgRows?.find(c => c.user_id === null);
+  if (cfgActiva?.config && Object.keys(cfgActiva.config).length > 0) {
+    localStorage.setItem("ebr_config", JSON.stringify(cfgActiva.config));
   }
 
-  // 2. Obtener conteo total y descargar registros en paralelo (~2 seg)
+  // 2. Obtener exclusiones si hay un perfil secundario activo
+  const excluidos = new Set();
+  if (uid && !esSuper) {
+    const { data: exRows } = await sb.from("exclusiones_usuario").select("clave_registro").eq("user_id", uid);
+    (exRows || []).forEach(e => excluidos.add(e.clave_registro));
+  }
+
   const { count, error: errCnt } = await sb.from("personas").select("*", { count: "exact", head: true });
   if (errCnt || typeof count !== "number") throw new Error(errCnt ? errCnt.message : "Sin conexión");
 
-  const paso = 1000;
-  const totalPaginas = Math.ceil(count / paso);
+  const paso = 1000, totalPaginas = Math.ceil(count / paso);
   let todos = [];
-
   for (let p = 0; p < totalPaginas; p += 5) {
     const promesas = [];
-    for (let j = p; j < Math.min(p + 5, totalPaginas); j++) {
-      promesas.push(sb.from("personas").select("*").range(j * paso, (j + 1) * paso - 1));
-    }
+    for (let j = p; j < Math.min(p + 5, totalPaginas); j++) promesas.push(sb.from("personas").select("*").range(j * paso, (j + 1) * paso - 1));
     const resultados = await Promise.all(promesas);
     for (const r of resultados) {
       if (r.error) throw new Error(r.error.message);
       if (r.data) todos = todos.concat(r.data);
     }
   }
+  if (excluidos.size > 0) todos = todos.filter(r => r.user_id !== null || !excluidos.has(claveUnica(r)));
+
 
   // 3. Cargar en db e indexar en NIDX exactamente como el buscador original
   db = todos.map((r, i) => ({
