@@ -491,6 +491,7 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
   const SB_KEY = "sb_publishable_hxskrMoIYzKbIUGaiGxM2Q_XrSu5QJS";
   let sb = null;
   let snapshot = new Map();
+  let listoNube = false;
 
   function toast(msg, ok = true) {
     let t = document.getElementById("sb-toast");
@@ -580,6 +581,7 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
       db.length = 0;
       todos.forEach(r => db.push(r));
       snapshot = tomarFoto(db);
+      listoNube = true;
       if (typeof prep === "function") prep();
       if (typeof upd === "function") upd();
       if (typeof run === "function") {
@@ -593,7 +595,7 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
   const origSave = window.save;
   window.save = async function() {
     if (typeof origSave === "function") origSave.apply(this, arguments);
-    if (!sb || typeof db === "undefined") return;
+    if (!sb || !listoNube || typeof db === "undefined") return;
 
     const nuevaFoto = tomarFoto(db);
     const eliminados = [...snapshot.keys()].filter(id => !nuevaFoto.has(id));
