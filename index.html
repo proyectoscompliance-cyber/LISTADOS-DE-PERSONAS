@@ -278,98 +278,75 @@ $("ebr_print").onclick=()=>{const r=ebrCtx.res,c=ebrCtx.cfg;if(!r)return;const n
   window.print()};
 window.addEventListener("afterprint",()=>{$("ficha").innerHTML=""});
 (async()=>{try{
-  const PARTES=[0,1,2,3,4].map(i=>"parte_0"+i+".csv");
-  const res=await Promise.all(PARTES.map(f=>fetch(f).then(r=>r.ok?r.text():Promise.reject(new Error("HTTP "+r.status))).then(t=>({f,t:t.charCodeAt(0)===0xFEFF?t.slice(1):t})).catch(e=>({f,err:e.message}))));
-  const ok=res.filter(x=>!x.err),fail=res.filter(x=>x.err);
-  if(!ok.length)throw new Error(fail.map(x=>x.f+": "+x.err).join("; "));
-  const hdr=ok[0].t.split(/\r?\n/,1)[0],hasH=norm(hdr).split(" ").includes("nombre");
-  let t="",quotes=0;
-  ok.forEach((x,i)=>{let s=x.t;const boundary=i>0&&quotes%2===0;
-    if(boundary&&hasH){const first=s.split(/\r?\n/,1)[0];if(first.trim()===hdr.trim())s=s.slice(first.length).replace(/^\r?\n/,"")}
-    if(boundary&&t&&!/\n$/.test(t))t+="\n";
-    t+=s;quotes+=(s.match(/"/g)||[]).length});
-  const rows=csvParse(t);const h=hasH?rows[0].map(norm):COLS,data=hasH?rows.slice(1):rows;
-  let sinNombre=0,irregular=0;
-  db=data.map((row,i)=>{const o={id:i};COLS.forEach(k=>{const j=h.indexOf(k);o[k]=j>-1?(row[j]||"").trim():""});
-    if(row.length!==h.length)irregular++;if(!o.nombre){o.nombre="(sin nombre)";sinNombre++}return o});
-  db.forEach(o=>{o.estado=o.estado||"Vigente";mk(o)});
-  db.forEach(o=>{for(const n of IDX.get(o).j){let a=NIDX.get(n);if(!a)NIDX.set(n,a=[]);a.push(o)}});
-  let c=db.length.toLocaleString("es")+" registros cargados ("+ok.length+" de "+PARTES.length+" archivos)";
-  const av=[sinNombre&&sinNombre+" sin nombre",irregular&&irregular+" con columnas distintas al encabezado",csvOpen&&"comillas sin cerrar al final de los datos"].filter(Boolean);
-  if(av.length)c+=" · "+av.join(", ");
-  if(fail.length)c+=" · NO se pudieron cargar: "+fail.map(x=>x.f+" ("+x.err+")").join(", ");
-  console.log("CSV partes:",ok.map(x=>x.f).join(","),"| filas:",data.length,"| registros:",db.length,{sinNombre,irregular,csvOpen,fail:fail.map(x=>x.f)});
-  $("count").textContent=c;
-  q.disabled=false;q.placeholder="Buscar por nombre, alias o documento";q.focus();
-}catch(e){$("count").textContent="No se pudieron cargar los archivos parte_00.csv a parte_04.csv ("+e.message+"). Publique el sitio en GitHub Pages o abra la carpeta con un servidor local; no funciona con doble clic.";q.placeholder="Base de datos no disponible"}})();
-</script>
-<!-- ============ CONECTOR TIEMPO REAL SUPABASE (INDEX) ============ -->
-<script>
-(function(){
   const PROJ_ID = "eoqjsbakvhhtfamqjjbl";
   const SB_URL = "https://" + PROJ_ID + ".supabase.co";
   const SB_KEY = "sb_publishable_hxskrMoIYzKbIUGaiGxM2Q_XrSu5QJS";
 
-  const s = document.createElement("script");
-  s.src = "https://" + "cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
-  s.onload = async () => {
-    const sb = window.supabase.createClient(SB_URL, SB_KEY);
+  await new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://" + "cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+    s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
 
-    // 1. Sincronizar Configuración EBR vigente desde la nube
-    const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
-    if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
-      localStorage.setItem("ebr_config", JSON.stringify(cfgRow.config));
+  const sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+  // 1. Cargar Configuración EBR vigente desde Supabase
+  const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
+  if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
+    localStorage.setItem("ebr_config", JSON.stringify(cfgRow.config));
+  }
+
+  // 2. Obtener conteo total y descargar registros en paralelo (~2 seg)
+  const { count, error: errCnt } = await sb.from("personas").select("*", { count: "exact", head: true });
+  if (errCnt || typeof count !== "number") throw new Error(errCnt ? errCnt.message : "Sin conexión");
+
+  const paso = 1000;
+  const totalPaginas = Math.ceil(count / paso);
+  let todos = [];
+
+  for (let p = 0; p < totalPaginas; p += 5) {
+    const promesas = [];
+    for (let j = p; j < Math.min(p + 5, totalPaginas); j++) {
+      promesas.push(sb.from("personas").select("*").range(j * paso, (j + 1) * paso - 1));
     }
-
-    // 2. Actualizar contador total desde la nube
-    const { count } = await sb.from("personas").select("*", { count: "exact", head: true });
-    if (typeof count === "number") {
-      const sub = document.querySelector(".sub, #cnt, [data-count]");
-      document.querySelectorAll("p, div, span").forEach(el => {
-        if (el.children.length === 0 && /registros cargados/.test(el.textContent)) {
-          el.textContent = count.toLocaleString("es-GT") + " registros en línea (sincronizado)";
-        }
-      });
+    const resultados = await Promise.all(promesas);
+    for (const r of resultados) {
+      if (r.error) throw new Error(r.error.message);
+      if (r.data) todos = todos.concat(r.data);
     }
+  }
 
-    // 3. Búsqueda en vivo en Supabase cada vez que el analista escribe en #q
-    const qInput = document.getElementById("q");
-    if (qInput && typeof db !== "undefined") {
-      let timer = null;
-      const conocidos = new Set(db.map(r => (r.nombre || "") + "|" + (r.doc || "")));
+  // 3. Cargar en db e indexar en NIDX exactamente como el buscador original
+  db = todos.map((r, i) => ({
+    id: r.id || (i + 1),
+    nombre: (r.nombre || "").trim() || "(sin nombre)",
+    alias: (r.alias || "").trim(),
+    pais: (r.pais || "").trim(),
+    fecha: (r.fecha || "").trim(),
+    doc: (r.doc || "").trim(),
+    lista: (r.lista || "").trim(),
+    estado: (r.estado || "Vigente").trim(),
+    motivo: (r.motivo || "").trim()
+  }));
 
-      qInput.addEventListener("input", () => {
-        clearTimeout(timer);
-        const term = qInput.value.trim();
-        if (term.length < 2) return;
-        timer = setTimeout(async () => {
-          const safe = term.replace(/[,%()]/g, " ");
-          const { data } = await sb.from("personas")
-            .select("*")
-            .or(`nombre.ilike.%${safe}%,alias.ilike.%${safe}%,doc.ilike.%${safe}%`)
-            .limit(100);
-          if (data && data.length > 0) {
-            let huboNuevos = false;
-            data.forEach(r => {
-              const clave = (r.nombre || "") + "|" + (r.doc || "");
-              if (!conocidos.has(clave)) {
-                conocidos.add(clave);
-                db.push(r);
-                huboNuevos = true;
-              }
-            });
-            if (huboNuevos) {
-              if (typeof prep === "function") prep();
-              if (typeof run === "function") run(qInput.value.trim());
-            }
-          }
-        }, 250);
-      });
+  db.forEach(o => mk(o));
+  db.forEach(o => {
+    for (const n of IDX.get(o).j) {
+      let a = NIDX.get(n);
+      if (!a) NIDX.set(n, a = []);
+      a.push(o);
     }
-  };
-  document.head.appendChild(s);
-})();
+  });
+
+  $("count").textContent = db.length.toLocaleString("es") + " registros en línea (sincronizado)";
+  q.disabled = false;
+  q.placeholder = "Buscar por nombre, alias o documento";
+  q.focus();
+}catch(e){
+  $("count").textContent = "Error cargando base en línea: " + e.message;
+  q.placeholder = "Base de datos no disponible";
+}})();
 </script>
-<!-- ============ FIN CONECTOR TIEMPO REAL SUPABASE (INDEX) ============ -->
 </body>
 </html>
