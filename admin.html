@@ -132,7 +132,7 @@ function mk(r){const nm=[r.nombre,...(r.alias||"").split(";")].map(norm).filter(
 function prep(){db.forEach(mk)}
 function openDB(){return new Promise(res=>{try{const r=indexedDB.open("pd",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
 async function load(){idb=await openDB();if(idb){await new Promise(res=>{try{const g=idb.transaction("kv").objectStore("kv").get("db");g.onsuccess=()=>{if(Array.isArray(g.result))db=g.result;res()};g.onerror=()=>res()}catch(e){res()}})}db=db.filter(r=>!String(r.id).startsWith("xls:")&&!/^Registro ficticio/.test(r.motivo||"")).concat(XLS.map((x,i)=>({id:"xls:"+i,nombre:x[0],alias:"",pais:x[1],fecha:"",doc:"",lista:x[2],estado:"Vigente",motivo:"Fuente: "+x[3]})));save();upd();run(q.value.trim())}
-function save(){prep();if(!idb)return;try{idb.transaction("kv","readwrite").objectStore("kv").put(db,"db")}catch(e){}}
+function saveLocal(){prep();if(!idb)return;try{idb.transaction("kv","readwrite").objectStore("kv").put(db,"db")}catch(e){}}
 const $=id=>document.getElementById(id);
 const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -617,7 +617,7 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
     }
   }
 
-  const origSave = window.save;
+  const origSave = window.saveLocal || window.save;
   window.save = async function() {
     if (typeof origSave === "function") origSave.apply(this, arguments);
     if (!sb || !listoNube || typeof db === "undefined") return;
