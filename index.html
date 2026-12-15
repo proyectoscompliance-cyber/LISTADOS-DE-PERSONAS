@@ -315,32 +315,56 @@ window.addEventListener("afterprint",()=>{$("ficha").innerHTML=""});
   s.onload = async () => {
     const sb = window.supabase.createClient(SB_URL, SB_KEY);
 
-    // 1. Obtener Configuración EBR vigente desde la nube
+    // 1. Sincronizar Configuración EBR vigente desde la nube
     const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
     if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
       localStorage.setItem("ebr_config", JSON.stringify(cfgRow.config));
     }
 
-    // 2. Obtener registros actualizados desde la nube
-    let todos = [];
-    let desde = 0;
-    const paso = 1000;
-    while (true) {
-      const { data, error } = await sb.from("personas").select("*").range(desde, desde + paso - 1);
-      if (error || !data || data.length === 0) break;
-      todos = todos.concat(data);
-      if (data.length < paso) break;
-      desde += paso;
+    // 2. Actualizar contador total desde la nube
+    const { count } = await sb.from("personas").select("*", { count: "exact", head: true });
+    if (typeof count === "number") {
+      const sub = document.querySelector(".sub, #cnt, [data-count]");
+      document.querySelectorAll("p, div, span").forEach(el => {
+        if (el.children.length === 0 && /registros cargados/.test(el.textContent)) {
+          el.textContent = count.toLocaleString("es-GT") + " registros en línea (sincronizado)";
+        }
+      });
     }
-    if (todos.length > 0 && typeof db !== "undefined") {
-      db.length = 0;
-      todos.forEach(r => db.push(r));
-      if (typeof prep === "function") prep();
-      if (typeof upd === "function") upd();
-      if (typeof run === "function") {
-        const qEl = document.getElementById("q");
-        run(qEl ? qEl.value.trim() : "");
-      }
+
+    // 3. Búsqueda en vivo en Supabase cada vez que el analista escribe en #q
+    const qInput = document.getElementById("q");
+    if (qInput && typeof db !== "undefined") {
+      let timer = null;
+      const conocidos = new Set(db.map(r => (r.nombre || "") + "|" + (r.doc || "")));
+
+      qInput.addEventListener("input", () => {
+        clearTimeout(timer);
+        const term = qInput.value.trim();
+        if (term.length < 2) return;
+        timer = setTimeout(async () => {
+          const safe = term.replace(/[,%()]/g, " ");
+          const { data } = await sb.from("personas")
+            .select("*")
+            .or(`nombre.ilike.%${safe}%,alias.ilike.%${safe}%,doc.ilike.%${safe}%`)
+            .limit(100);
+          if (data && data.length > 0) {
+            let huboNuevos = false;
+            data.forEach(r => {
+              const clave = (r.nombre || "") + "|" + (r.doc || "");
+              if (!conocidos.has(clave)) {
+                conocidos.add(clave);
+                db.push(r);
+                huboNuevos = true;
+              }
+            });
+            if (huboNuevos) {
+              if (typeof prep === "function") prep();
+              if (typeof run === "function") run(qInput.value.trim());
+            }
+          }
+        }, 250);
+      });
     }
   };
   document.head.appendChild(s);
