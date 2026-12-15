@@ -560,28 +560,42 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
     return m;
   }
 
-  async function cargarTodoDesdeNube() {
+    async function cargarTodoDesdeNube() {
     toast("Sincronizando base desde la nube...");
     const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
     if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
       origSetItem("ebr_config", JSON.stringify(cfgRow.config));
     }
 
-    let todos = [];
-    let desde = 0;
-    const paso = 1000;
-    while (true) {
-      const { data, error } = await sb.from("personas").select("*").range(desde, desde + paso - 1);
-      if (error || !data || data.length === 0) break;
-      todos = todos.concat(data);
-      if (data.length < paso) break;
-      desde += paso;
+    const { count, error: errCnt } = await sb.from("personas").select("*", { count: "exact", head: true });
+    if (errCnt || typeof count !== "number") {
+      toast("Error al consultar conteo en nube", false);
+      return;
     }
+
+    const paso = 1000;
+    const totalPaginas = Math.ceil(count / paso);
+    let todos = [];
+
+    // Descargar en lotes de 5 páginas en paralelo (tarda ~2 segundos)
+    for (let p = 0; p < totalPaginas; p += 5) {
+      const promesas = [];
+      for (let j = p; j < Math.min(p + 5, totalPaginas); j++) {
+        promesas.push(sb.from("personas").select("*").range(j * paso, (j + 1) * paso - 1));
+      }
+      const resultados = await Promise.all(promesas);
+      for (const res of resultados) {
+        if (res.error) { toast("Error descargando lote: " + res.error.message, false); return; }
+        if (res.data) todos = todos.concat(res.data);
+      }
+    }
+
     if (todos.length > 0 && typeof db !== "undefined") {
       db.length = 0;
       todos.forEach(r => db.push(r));
       snapshot = tomarFoto(db);
       listoNube = true;
+      if (typeof origSave === "function") origSave();
       if (typeof prep === "function") prep();
       if (typeof upd === "function") upd();
       if (typeof run === "function") {
