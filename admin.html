@@ -483,5 +483,136 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
 })();
 </script>
 <!-- ============ FIN: Configuración EBR ============ -->
+<!-- ============ CONECTOR TIEMPO REAL SUPABASE (ADMIN) ============ -->
+<script>
+(function(){
+  const SB_URL = "https://supabase.co";
+  const SB_KEY = "sb_publishable_hxskrMoIYzKbIUGaiGxM2Q_XrSu5QJS";
+  let sb = null;
+  let prevIds = new Set();
+
+  // Pantalla de inicio de sesión
+  const gate = document.createElement("div");
+  gate.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.92);z-index:99999;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;";
+  gate.innerHTML = `
+    <div style="background:#fff;padding:28px;border-radius:12px;width:90%;max-width:360px;box-shadow:0 20px 40px rgba(0,0,0,.35);">
+      <h3 style="margin:0 0 6px;color:#0f172a;font-size:18px;">Acceso Administrador</h3>
+      <p style="margin:0 0 16px;color:#64748b;font-size:13px;">Inicie sesión para sincronizar registros y EBR en tiempo real.</p>
+      <input id="sb-em" type="email" placeholder="Correo electrónico" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
+      <input id="sb-pw" type="password" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
+      <div id="sb-er" style="color:#dc2626;font-size:12px;margin-bottom:10px;display:none;"></div>
+      <button id="sb-go" style="width:100%;padding:10px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;">Entrar al panel</button>
+    </div>`;
+  document.body.appendChild(gate);
+
+  // Cargar librería de Supabase y arrancar
+  const s = document.createElement("script");
+  s.src = "https://" + "cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  s.onload = async () => {
+    sb = window.supabase.createClient(SB_URL, SB_KEY);
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      gate.style.display = "none";
+      await cargarTodoDesdeNube();
+    }
+    document.getElementById("sb-go").onclick = async () => {
+      const email = document.getElementById("sb-em").value.trim();
+      const password = document.getElementById("sb-pw").value;
+      const er = document.getElementById("sb-er");
+      er.style.display = "none";
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        er.textContent = "Error: " + error.message;
+        er.style.display = "block";
+      } else {
+        gate.style.display = "none";
+        await cargarTodoDesdeNube();
+      }
+    };
+  };
+  document.head.appendChild(s);
+
+  async function cargarTodoDesdeNube() {
+    // 1. Cargar configuración EBR vigente
+    const { data: cfgRow } = await sb.from("ebr_config").select("config").eq("id", 1).single();
+    if (cfgRow && cfgRow.config && Object.keys(cfgRow.config).length > 0) {
+      origSetItem("ebr_config", JSON.stringify(cfgRow.config));
+    }
+
+    // 2. Descargar todos los registros en bloques de 1,000
+    let todos = [];
+    let desde = 0;
+    const paso = 1000;
+    while (true) {
+      const { data, error } = await sb.from("personas").select("*").range(desde, desde + paso - 1);
+      if (error || !data || data.length === 0) break;
+      todos = todos.concat(data);
+      if (data.length < paso) break;
+      desde += paso;
+    }
+    if (todos.length > 0 && typeof db !== "undefined") {
+      db.length = 0;
+      todos.forEach(r => db.push(r));
+      prevIds = new Set(db.map(r => String(r.id)));
+      if (typeof prep === "function") prep();
+      if (typeof upd === "function") upd();
+      if (typeof run === "function") {
+        const qEl = document.getElementById("q");
+        run(qEl ? qEl.value.trim() : "");
+      }
+    }
+  }
+
+  // Interceptar save() de admin.html para subir altas, ediciones y bajas a Supabase
+  const origSave = window.save;
+  window.save = async function() {
+    if (typeof origSave === "function") origSave.apply(this, arguments);
+    if (!sb || typeof db === "undefined") return;
+
+    const currentIds = new Set(db.map(r => String(r.id)));
+    const eliminados = [...prevIds].filter(id => !currentIds.has(id));
+    if (eliminados.length > 0) {
+      await sb.from("personas").delete().in("id", eliminados);
+    }
+
+    const filas = db.map(r => {
+      if (!r.id) r.id = crypto.randomUUID();
+      return {
+        id: String(r.id),
+        nombre: r.nombre || "",
+        alias: r.alias || "",
+        pais: r.pais || "",
+        fecha: r.fecha || "",
+        doc: r.doc || "",
+        lista: r.lista || "",
+        estado: r.estado || "Vigente",
+        motivo: r.motivo || ""
+      };
+    });
+
+    // Sincronizar cambios recientes (últimos agregados/editados)
+    for (let i = 0; i < filas.length; i += 1000) {
+      await sb.from("personas").upsert(filas.slice(i, i + 1000));
+    }
+    prevIds = new Set(db.map(r => String(r.id)));
+  };
+
+  // Interceptar guardado de Configuración EBR para subirlo a Supabase al instante
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(key, val) {
+    origSetItem(key, val);
+    if (key === "ebr_config" && sb) {
+      try {
+        const parsed = JSON.parse(val);
+        sb.from("ebr_config").upsert({ id: 1, config: parsed, actualizada: new Date().toISOString() })
+          .then(({ error }) => {
+            if (error) alert("Error al guardar EBR en la nube: " + error.message);
+          });
+      } catch(e) {}
+    }
+  };
+})();
+</script>
+<!-- ============ FIN CONECTOR TIEMPO REAL SUPABASE (ADMIN) ============ -->
 </body>
 </html>
