@@ -544,6 +544,18 @@ E("ec_back").onclick=()=>{document.body.classList.remove("ec-open");sec.hidden=t
         await cargarTodoDesdeNube();
       }
     };
+    // Botón flotante para cerrar sesión
+    if (!document.getElementById("sb-logout")) {
+      const btnOut = document.createElement("button");
+      btnOut.id = "sb-logout";
+      btnOut.textContent = "Cerrar sesión";
+      btnOut.style.cssText = "position:fixed;top:14px;right:16px;padding:7px 14px;background:#ef4444;color:#fff;border:none;border-radius:8px;font:600 12px system-ui,sans-serif;cursor:pointer;z-index:9998;box-shadow:0 2px 8px rgba(0,0,0,.15);";
+      btnOut.onclick = async () => {
+        await sb.auth.signOut();
+        location.reload();
+      };
+      document.body.appendChild(btnOut);
+    }
   };
   document.head.appendChild(s);
 
