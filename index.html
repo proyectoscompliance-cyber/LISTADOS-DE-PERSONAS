@@ -309,29 +309,25 @@ window.addEventListener("afterprint",()=>{$("ficha").innerHTML=""});
     (exRows || []).forEach(e => excluidos.add(e.clave_registro));
   }
 
-    const paso = 1000;
-  let todos = [];
-  let p = 0;
+      let todos = [];
+  let ultimoId = "";
+  const lote = 2000;
 
   while (true) {
-    const promesas = [];
-    for (let j = p; j < p + 4; j++) {
-      promesas.push(
-        sb.from("personas")
-          .select("id,user_id,nombre,alias,pais,fecha,doc,lista,estado,motivo")
-          .order("id", { ascending: true })
-          .range(j * paso, (j + 1) * paso - 1)
-      );
-    }
-    const resultados = await Promise.all(promesas);
-    let fin = false;
-    for (const r of resultados) {
-      if (r.error) throw new Error(r.error.message);
-      if (r.data && r.data.length > 0) todos = todos.concat(r.data);
-      if (!r.data || r.data.length < paso) fin = true;
-    }
-    if (fin) break;
-    p += 4;
+    let qSup = sb.from("personas")
+      .select("id,user_id,nombre,alias,pais,fecha,doc,lista,estado,motivo")
+      .order("id", { ascending: true })
+      .limit(lote);
+    if (ultimoId) qSup = qSup.gt("id", ultimoId);
+
+    const { data, error } = await qSup;
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) break;
+
+    todos = todos.concat(data);
+    ultimoId = data[data.length - 1].id;
+    $("count").textContent = "Cargando registros en línea (" + todos.length.toLocaleString("es") + ")...";
+    if (data.length < lote) break;
   }
   if (excluidos.size > 0) {
   const normKey = r => [r.nombre, r.doc, r.lista].map(v => String(v || "").trim().replace(/\s+/g, " ").toUpperCase()).join("|");
