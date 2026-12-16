@@ -309,19 +309,29 @@ window.addEventListener("afterprint",()=>{$("ficha").innerHTML=""});
     (exRows || []).forEach(e => excluidos.add(e.clave_registro));
   }
 
-  const { count, error: errCnt } = await sb.from("personas").select("*", { count: "exact", head: true });
-  if (errCnt || typeof count !== "number") throw new Error(errCnt ? errCnt.message : "Sin conexión");
-
-  const paso = 1000, totalPaginas = Math.ceil(count / paso);
+    const paso = 1000;
   let todos = [];
-  for (let p = 0; p < totalPaginas; p += 5) {
+  let p = 0;
+
+  while (true) {
     const promesas = [];
-    for (let j = p; j < Math.min(p + 5, totalPaginas); j++) promesas.push(sb.from("personas").select("*").range(j * paso, (j + 1) * paso - 1));
+    for (let j = p; j < p + 4; j++) {
+      promesas.push(
+        sb.from("personas")
+          .select("id,user_id,nombre,alias,pais,fecha,doc,lista,estado,motivo")
+          .order("id", { ascending: true })
+          .range(j * paso, (j + 1) * paso - 1)
+      );
+    }
     const resultados = await Promise.all(promesas);
+    let fin = false;
     for (const r of resultados) {
       if (r.error) throw new Error(r.error.message);
-      if (r.data) todos = todos.concat(r.data);
+      if (r.data && r.data.length > 0) todos = todos.concat(r.data);
+      if (!r.data || r.data.length < paso) fin = true;
     }
+    if (fin) break;
+    p += 4;
   }
   if (excluidos.size > 0) {
   const normKey = r => [r.nombre, r.doc, r.lista].map(v => String(v || "").trim().replace(/\s+/g, " ").toUpperCase()).join("|");
