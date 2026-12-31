@@ -13,4 +13,4 @@ jobs:
         run: |
           KEY=$(echo "${{ secrets.SUPABASE_KEY }}" | tr -d '[:space:]')
           curl -i -H "apikey: $KEY" \
-            "https://eoqjsbakvhhtfanojjbl.supabase.co"
+            "https://eoqjsbakvhhtfamqjjbl.supabase.co/rest/v1/"
