@@ -1,0 +1,16 @@
+name: Mantener Supabase Activo
+
+on:
+  schedule:
+    - cron: '0 12 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar API de Supabase
+        run: |
+          curl -f -s -o /dev/null \
+            -H "apikey: ${{ secrets.SUPABASE_KEY }}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/config?select=*&limit=1"
