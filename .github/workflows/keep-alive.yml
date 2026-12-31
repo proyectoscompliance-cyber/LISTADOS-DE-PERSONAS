@@ -12,6 +12,5 @@ jobs:
       - name: Consultar API de Supabase
         run: |
           KEY=$(echo "${{ secrets.SUPABASE_KEY }}" | tr -d '[:space:]')
-          curl -f -s -o /dev/null \
-            -H "apikey: $KEY" \
-            "https://eoqjsbakvhhtfanojjbl.supabase.co/auth/v1/health"
+          curl -i -H "apikey: $KEY" \
+            "https://eoqjsbakvhhtfanojjbl.supabase.co"
